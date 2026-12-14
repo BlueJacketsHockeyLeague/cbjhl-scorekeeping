@@ -86,6 +86,7 @@ function parseClock(s) { s = String(s || '').trim(); let m, sec; if (s.includes(
 const plabel = p => p ? (p.num ? '#' + p.num + ' ' : '') + p.name : '';
 const gameDate = g => (g.date || '') + ' ' + (g.time || '');
 const openTeam = t => !!t && (String(t.name).toUpperCase() === 'CIHC' || !(t.roster || []).length);
+const isImported = g => g.imported || (g.status === 'final' && (g.goals || []).some(x => !PERIODS.includes(x.period)));
 const subList = (g, t) => (g.lineups?.[t] || []).filter(p => p.sub);
 const subCount = g => subList(g, 'home').length + subList(g, 'away').length;
 
@@ -195,11 +196,11 @@ function renderPublic() {
   const g = (board.games || []).find(x => x.id === arg) || (isAdmin ? games[arg] : null);
   if (!g) { $('#pubOut').innerHTML = `<div class="empty">${loaded.board ? 'This game was not found.' : 'Loading…'}</div>`; return; }
   const s = score(g), sched = g.status === 'scheduled';
-  const row = t => `<tr><td>${esc(side(g, t))}</td>${PERIODS.map(p => `<td class="n">${(g.goals || []).filter(x => x.team === t && x.period === p).length}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`;
+  const imp = isImported(g), row = t => `<tr><td>${esc(side(g, t))}</td>${PERIODS.map(p => `<td class="n">${imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`;
   const goals = [...(g.goals || [])].sort(evSort);
   $('#pubOut').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${sched ? '–' : s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : sched ? 'Scheduled' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${sched ? '–' : s.home}</div></div></div><div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}</div></div>
   ${sched ? '<p class="muted sec">This game has not started yet. Scorekeepers: enter your game code on the Scores page.</p>' : `<div class="two sec"><div class="card"><h3>Box score</h3><div class="scroll"><table><thead><tr><th>Team</th>${PERIODS.map(p => `<th class="n">${PLBL[p]}</th>`).join('')}<th class="n">Total</th><th class="n">PIM</th></tr></thead><tbody>${row('away')}${row('home')}</tbody></table></div></div>
-  <div class="card"><h3>Goals</h3>${goals.length ? goals.map(x => `<div class="ev" style="grid-template-columns:64px minmax(0,1fr)"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div><span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b></div></div>`).join('') : '<p class="muted">No goals yet.</p>'}</div></div>`}`;
+  <div class="card"><h3>Goals</h3>${isImported(g) ? '<p class="muted">Final score imported from the paper scoresheet.</p>' : goals.length ? goals.map(x => `<div class="ev" style="grid-template-columns:64px minmax(0,1fr)"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div><span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b></div></div>`).join('') : '<p class="muted">No goals yet.</p>'}</div></div>`}`;
 }
 
 /* ---------- standings ---------- */
@@ -305,14 +306,14 @@ function refreshGame() {
   $('#gDone').classList.toggle('hide', !(g.status === 'final' && !isAdmin));
   $('#gStatus').innerHTML = g.status === 'final' ? '<span class="pill final">Final</span>' : '<span class="pill live">Live</span>';
   $('#gSb').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${s.home}</div></div></div>
-  <div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}${subCount(g) ? ' · <span class="pill sub">Subs used</span>' : ''}</div>
+  <div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}${subCount(g) ? ' · <span class="pill sub">Subs used</span>' : ''}${isImported(g) ? ' · <span class="pill">Imported result</span>' : ''}</div>
   ${ed ? `<div class="pers" role="group" aria-label="Current period">${PERIODS.map(p => `<button data-per="${p}" aria-pressed="${g.period === p}">${PLBL[p]}</button>`).join('')}</div>` : ''}</div>`;
   $('#gAct').innerHTML = ed ? `<div class="acts">${['away', 'home'].map(t => `<div class="grp"><div class="lbl">${esc(side(g, t))}</div><button class="btn red" data-goal="${t}">+ Goal</button><button class="btn navy" data-pen="${t}">+ Penalty</button></div>`).join('')}</div>` : '';
-  const rowFor = t => { const c = PERIODS.map(p => (g.goals || []).filter(x => x.team === t && x.period === p).length); return `<tr><td>${esc(side(g, t))}</td>${c.map(n => `<td class="n">${n}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`; };
+  const imp = isImported(g), rowFor = t => { const c = PERIODS.map(p => imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length); return `<tr><td>${esc(side(g, t))}</td>${c.map(n => `<td class="n">${n}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`; };
   $('#gBox').innerHTML = `<table><thead><tr><th>Team</th>${PERIODS.map(p => `<th class="n">${PLBL[p]}</th>`).join('')}<th class="n">Total</th><th class="n">PIM</th></tr></thead><tbody>${rowFor('away')}${rowFor('home')}</tbody></table>`;
   $('#gOff').innerHTML = `<table><tbody><tr><td class="muted">Referee${(g.refs || []).length > 1 ? 's' : ''}</td><td>${(g.refs || []).map(esc).join('<br>') || '—'}</td></tr><tr><td class="muted">Scorekeeper</td><td>${esc(g.scorekeeper) || '—'}</td></tr><tr><td class="muted">Home coaches</td><td>${esc(g.homeCoach) || '—'}</td></tr><tr><td class="muted">Visiting coaches</td><td>${esc(g.awayCoach) || '—'}</td></tr><tr><td class="muted">League-approved subs</td><td>${subCount(g) ? ['away', 'home'].filter(t => subList(g, t).length).map(t => `<b class="hot">${esc(side(g, t))}:</b> ${subList(g, t).map(p => esc(plabel(p))).join(', ')}`).join('<br>') : 'None'}</td></tr>${isAdmin ? `<tr><td class="muted">Game code</td><td class="gcode">${esc(fmtCode(g.code))}</td></tr>` : ''}</tbody></table>`;
   const evs = [...(g.goals || []).map(x => ({ ...x, k: 'g' })), ...(g.penalties || []).map(x => ({ ...x, k: 'p' }))].sort(evSort);
-  $('#gLog').innerHTML = evs.length ? evs.map(x => `<div class="ev"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div>${x.k === 'g' ? `<span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b>` : `<span class="k p">Penalty</span> · ${esc(side(g, x.team))}<br><b>${esc(plabel(x))}</b> · ${esc(x.infraction)} <span class="${SERIOUS.has(x.ptype) ? 'hot' : 'muted'}">(${esc(x.ptype)}, ${pim(x)} min)</span>`}</div><div class="row">${ed ? `<button class="btn sm" data-edit="${x.k}" data-id="${esc(x.id)}">Edit</button><button class="btn sm" data-del="${x.k}" data-id="${esc(x.id)}" aria-label="Delete">✕</button>` : ''}</div></div>`).join('') : '<p class="muted">No goals or penalties yet. Use the buttons above as they happen.</p>';
+  $('#gLog').innerHTML = isImported(g) ? '<p class="muted">Final score imported from the paper scoresheet; no goal or penalty detail.</p>' : evs.length ? evs.map(x => `<div class="ev"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div>${x.k === 'g' ? `<span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b>` : `<span class="k p">Penalty</span> · ${esc(side(g, x.team))}<br><b>${esc(plabel(x))}</b> · ${esc(x.infraction)} <span class="${SERIOUS.has(x.ptype) ? 'hot' : 'muted'}">(${esc(x.ptype)}, ${pim(x)} min)</span>`}</div><div class="row">${ed ? `<button class="btn sm" data-edit="${x.k}" data-id="${esc(x.id)}">Edit</button><button class="btn sm" data-del="${x.k}" data-id="${esc(x.id)}" aria-label="Delete">✕</button>` : ''}</div></div>`).join('') : '<p class="muted">No goals or penalties yet. Use the buttons above as they happen.</p>';
   $('#gLine').innerHTML = ['away', 'home'].map(t => {
     const st = {}; (g.lineups?.[t] || []).forEach(p => { st[p.id] = 0; }); (g.penalties || []).filter(x => x.team === t).forEach(x => { if (x.pid in st) st[x.pid] += pim(x); });
     const sc = g.scratches?.[t] || [];
@@ -439,7 +440,7 @@ $('#schCsv').onclick = () => download(`Game codes ${today()}.csv`, toCsv([['Date
 function newGameData(h, a, f) { return { division: h.division, homeId: h.id, awayId: a.id, homeName: h.name, awayName: a.name, homeDiv: h.division, awayDiv: a.division, homeCoach: h.coach || '', awayCoach: a.coach || '', date: f.date, time: f.time || '', rink: f.rink || '', gameNo: f.gameNo || '', counts: f.counts !== false, period: '1', goals: [], penalties: [], createdAt: Date.now() }; }
 async function insertGames(list) {
   for (let i = 0; i < list.length; i += 200) {
-    const chunk = list.slice(i, i + 200).map(x => ({ id: 'g' + uid() + i, code: genCode(), status: 'scheduled', data: x }));
+    const chunk = list.slice(i, i + 200).map(x => { const { _status, ...data } = x; return { id: 'g' + uid() + i, code: genCode(), status: _status || 'scheduled', data }; });
     try { chk(await sb.from('games').insert(chunk)); chunk.forEach(r => { games[r.id] = rowGame(r); }); }
     catch (e) { if (e?.code !== '23505') throw e; for (const r of chunk) { for (let k = 0; k < 4; k++) { try { chk(await sb.from('games').insert(r)); games[r.id] = rowGame(r); break; } catch (e2) { if (e2?.code !== '23505' || k === 3) throw e2; r.code = genCode(); } } } }
   }
@@ -477,7 +478,7 @@ function gameModal(g) {
 }
 
 /* schedule import */
-const SCH_TPL = 'Date,Time,Rink,Home,Away,Game number,Division\r\n2027-01-09,9:00 AM,North 1,N10A,D10B,10UN1,10U Fantilli\r\n2027-01-09,10:30 AM,Dublin 1,D12A,E12B,12UD1,12U Fantilli\r\n';
+const SCH_TPL = 'Date,Time,Rink,Home,Away,Game number,Division,Home score,Away score\r\n2026-12-12,9:00 AM,North 1,N10A,D10B,,10U Fantilli,3,2\r\n2027-01-09,9:00 AM,North 1,N10A,D10B,10UN1,10U Fantilli,,\r\n2027-01-09,10:30 AM,Dublin 1,D12A,E12B,12UD1,12U Fantilli\r\n';
 $('#siTpl').onclick = () => download('Schedule import template.csv', SCH_TPL);
 $('#siFile').onchange = async () => { const f = $('#siFile').files[0]; if (!f) return; $('#siText').value = await f.text(); schPreview(); };
 $('#siPrev').onclick = schPreview;
@@ -489,22 +490,25 @@ function schPreview() {
   schPending = []; $('#siGoImp').disabled = true;
   const rows = parseCsv($('#siText').value); if (rows.length < 2) { $('#siImpMsg').textContent = 'Nothing to read yet.'; $('#siOut').innerHTML = ''; return; }
   const h = rows[0].map(x => x.toLowerCase().replace(/[^a-z]/g, '')); const col = (...n) => h.findIndex(x => n.includes(x));
-  const ci = { date: col('date'), time: col('time', 'start', 'starttime'), rink: col('rink', 'facility', 'location'), home: col('home', 'hometeam'), away: col('away', 'awayteam', 'visitor', 'visitingteam'), no: col('gamenumber', 'game', 'gameno', 'code', 'gamecode'), div: col('division', 'div') };
+  const ci = { date: col('date'), time: col('time', 'start', 'starttime'), rink: col('rink', 'facility', 'location'), home: col('home', 'hometeam'), away: col('away', 'awayteam', 'visitor', 'visitingteam'), no: col('gamenumber', 'game', 'gameno', 'code', 'gamecode'), div: col('division', 'div'), hs: col('homescore', 'homegoals', 'homepts', 'homefinal'), as: col('awayscore', 'awaygoals', 'visitorscore', 'visitorgoals', 'visitingscore', 'awayfinal') };
   if (ci.date < 0 || ci.home < 0 || ci.away < 0) { $('#siImpMsg').textContent = 'The first row needs headings: Date, Time, Rink, Home, Away, Game number.'; $('#siOut').innerHTML = ''; return; }
+  const seen = new Set();
   const out = rows.slice(1).map((r, i) => {
     const d = ci.div >= 0 ? r[ci.div] : ''; let a0 = findTeam(r[ci.away], d), h0 = findTeam(r[ci.home], d, a0); a0 = a0 || findTeam(r[ci.away], d, h0);
     const date = parseDate(r[ci.date]), time = ci.time >= 0 ? parseTime(r[ci.time]) : '', rink = ci.rink >= 0 ? r[ci.rink] : '';
-    const probs = []; if (!date) probs.push('date'); if (time === null) probs.push('time'); if (!h0) probs.push('home team'); if (!a0) probs.push('visiting team'); if (h0 && a0 && h0.id === a0.id) probs.push('same team twice');
-    return { row: i + 2, r, h: h0, a: a0, f: { date, time: time || '', rink, gameNo: ci.no >= 0 ? r[ci.no] : '', counts: true }, probs, newRink: rink && !(cfg.rinks || []).includes(rink) };
+    const hsv = ci.hs >= 0 ? String(r[ci.hs] ?? '').trim() : '', asv = ci.as >= 0 ? String(r[ci.as] ?? '').trim() : ''; const hasRes = hsv !== '' || asv !== ''; const result = hasRes && /^\d{1,2}$/.test(hsv) && /^\d{1,2}$/.test(asv) ? { home: +hsv, away: +asv } : null;
+    const dup = h0 && a0 && date && Object.values(games).some(g => g.date === date && g.homeId === h0.id && g.awayId === a0.id);
+    const probs = []; if (!date) probs.push('date'); if (hasRes && !result) probs.push('score'); if (dup) probs.push('already in the schedule'); const key = h0 && a0 && date ? date + h0.id + a0.id : ''; if (key && seen.has(key)) probs.push('listed twice in this file'); if (key) seen.add(key); if (time === null) probs.push('time'); if (!h0) probs.push('home team'); if (!a0) probs.push('visiting team'); if (h0 && a0 && h0.id === a0.id) probs.push('same team twice');
+    return { row: i + 2, r, h: h0, a: a0, result, f: { date, time: time || '', rink, gameNo: ci.no >= 0 ? r[ci.no] : '', counts: true }, probs, newRink: rink && !(cfg.rinks || []).includes(rink) };
   });
   const good = out.filter(x => !x.probs.length); schPending = good;
-  $('#siOut').innerHTML = `<table><thead><tr><th>Row</th><th>Date</th><th>Time</th><th>Game</th><th>Rink</th><th>Game #</th><th></th></tr></thead><tbody>${out.map(x => `<tr><td>${x.row}</td><td>${esc(x.f.date || x.r[ci.date])}</td><td>${esc(x.f.time)}</td><td>${esc(x.r[ci.away])} at ${esc(x.r[ci.home])}</td><td>${esc(x.f.rink)}${x.newRink ? ' <span class="pill">Not in rink list</span>' : ''}</td><td>${esc(x.f.gameNo)}</td><td>${x.probs.length ? `<span class="hot">Check ${esc(x.probs.join(', '))}</span>` : 'Ready'}</td></tr>`).join('')}</tbody></table>`;
+  $('#siOut').innerHTML = `<table><thead><tr><th>Row</th><th>Date</th><th>Time</th><th>Game</th><th>Rink</th><th>Game #</th><th></th></tr></thead><tbody>${out.map(x => `<tr><td>${x.row}</td><td>${esc(x.f.date || x.r[ci.date])}</td><td>${esc(x.f.time)}</td><td>${esc(x.r[ci.away])} at ${esc(x.r[ci.home])}${x.result ? ` <b>${x.result.away}–${x.result.home}</b> <span class="pill final">Final</span>` : ''}</td><td>${esc(x.f.rink)}${x.newRink ? ' <span class="pill">Not in rink list</span>' : ''}</td><td>${esc(x.f.gameNo)}</td><td>${x.probs.length ? `<span class="hot">Check ${esc(x.probs.join(', '))}</span>` : 'Ready'}</td></tr>`).join('')}</tbody></table>`;
   $('#siImpMsg').textContent = `${good.length} of ${out.length} games ready.${out.length - good.length ? ' Fix the rows marked in red and preview again, or import the ready ones.' : ''}`;
   $('#siGoImp').disabled = !good.length; $('#siGoImp').textContent = `Import ${good.length} game${good.length === 1 ? '' : 's'}`;
 }
 $('#siGoImp').onclick = async () => {
   if (!schPending.length) return; $('#siGoImp').disabled = true; $('#siImpMsg').textContent = 'Importing…';
-  try { await insertGames(schPending.map(x => newGameData(x.h, x.a, x.f))); $('#siImpMsg').textContent = `Imported ${schPending.length} games. Each has its own code in the list above.`; schPending = []; $('#siOut').innerHTML = ''; $('#siText').value = ''; $('#siFile').value = ''; loadBoard(); renderSchedule(); }
+  try { await insertGames(schPending.map(x => { const d = newGameData(x.h, x.a, x.f); if (x.result) { const gl = []; ['home', 'away'].forEach(t => { for (let k = 0; k < x.result[t]; k++) gl.push({ id: 'e' + uid() + t + k, team: t, period: '', clock: '', secs: 0 }); }); Object.assign(d, { goals: gl, final: x.result, imported: true, finalAt: Date.now(), _status: 'final' }); } return d; })); const nRes = schPending.filter(x => x.result).length; $('#siImpMsg').textContent = `Imported ${schPending.length} games${nRes ? ` (${nRes} final results, now in the standings)` : ''}. Scheduled games have their codes in the list above.`; schPending = []; $('#siOut').innerHTML = ''; $('#siText').value = ''; $('#siFile').value = ''; loadBoard(); renderSchedule(); }
   catch (e) { $('#siImpMsg').textContent = 'Import stopped: ' + errText(e); await loadAdmin(); renderSchedule(); }
 };
 

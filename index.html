@@ -210,8 +210,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   </div>
   <div id="schOut"></div>
   <div class="card sec">
-    <h3>Import a schedule</h3>
-    <p class="small muted" style="margin-top:0">CSV columns: <code>Date, Time, Rink, Home, Away, Game number</code>, plus <code>Division</code> if a team name appears in more than one division. Dates as 2027-01-09 or 1/9/2027; times as 9:30 AM or 09:30.</p>
+    <h3>Import a schedule or past results</h3>
+    <p class="small muted" style="margin-top:0">CSV columns: <code>Date, Time, Rink, Home, Away, Game number</code>, plus <code>Division</code> if a team name appears in more than one division. For games already played, add <code>Home score</code> and <code>Away score</code>; those come in as final results and count in the standings. Time, rink and game number are optional. Dates as 2027-01-09 or 1/9/2027; times as 9:30 AM or 09:30.</p>
     <div class="row"><input type="file" id="siFile" accept=".csv,text/csv" style="flex:1 1 220px"><button class="btn sm" type="button" id="siTpl">Download template</button></div>
     <div style="margin-top:10px"><label for="siText">Or paste CSV rows</label><textarea id="siText"></textarea></div>
     <div class="row" style="margin-top:10px"><button class="btn" type="button" id="siPrev">Preview</button><button class="btn red" type="button" id="siGoImp" disabled>Import</button><span id="siImpMsg" class="small muted"></span></div>
