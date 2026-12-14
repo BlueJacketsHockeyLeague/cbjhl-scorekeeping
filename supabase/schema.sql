@@ -81,8 +81,8 @@ language sql stable security definer set search_path = public as $$
         'goals', (select coalesce(jsonb_agg(jsonb_build_object('team', x->>'team', 'period', x->>'period', 'clock', x->>'clock', 'secs', x->'secs')), '[]'::jsonb)
                   from jsonb_array_elements(coalesce(g.data->'goals', '[]'::jsonb)) x),
         'pim', jsonb_build_object(
-          'home', (select coalesce(sum((x->>'min')::int), 0) from jsonb_array_elements(coalesce(g.data->'penalties', '[]'::jsonb)) x where x->>'team' = 'home'),
-          'away', (select coalesce(sum((x->>'min')::int), 0) from jsonb_array_elements(coalesce(g.data->'penalties', '[]'::jsonb)) x where x->>'team' = 'away'))
+          'home', (select coalesce(sum((x->>'min')::numeric), 0) from jsonb_array_elements(coalesce(g.data->'penalties', '[]'::jsonb)) x where x->>'team' = 'home'),
+          'away', (select coalesce(sum((x->>'min')::numeric), 0) from jsonb_array_elements(coalesce(g.data->'penalties', '[]'::jsonb)) x where x->>'team' = 'away'))
       )) from public.games g), '[]'::jsonb)
   );
 $$;

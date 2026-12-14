@@ -18,6 +18,12 @@ const PERIODS = ['1', '2', '3'];
 const PLBL = { '1': '1st', '2': '2nd', '3': '3rd', 'OT': 'OT' };
 const INFR = ['Abuse of officials', 'Boarding', 'Body checking (illegal)', 'Butt-ending', 'Charging', 'Checking from behind', 'Cross-checking', 'Delay of game', 'Elbowing', 'Fighting', 'Head contact', 'High-sticking', 'Holding', 'Holding the stick', 'Hooking', 'Interference', 'Kneeing', 'Roughing', 'Slashing', 'Spearing', 'Too many players', 'Tripping', 'Unsportsmanlike conduct', 'Other'];
 const PTYPES = [['Minor', 2], ['Double minor', 4], ['Major', 5], ['Misconduct', 10], ['Game misconduct', 10], ['Match', 10]];
+// League rules (2026-27 Rules Summary): penalty and period lengths by age group.
+const AGE_RULES = { '10': { minor: 1, major: 3, period: 10 }, '12': { minor: 1.5, major: 4, period: 12 }, '14': { minor: 1.5, major: 5, period: 14 } };
+const ageOf = div => (String(div || '').match(/^(\d+)U/i) || [])[1] || '';
+const rulesFor = div => AGE_RULES[ageOf(div)] || null;
+const penMinutes = (div, type) => { const r = rulesFor(div); const base = PTYPES.find(z => z[0] === type)?.[1] ?? 2; if (!r) return base; return type === 'Minor' ? r.minor : type === 'Double minor' ? r.minor * 2 : type === 'Major' ? r.major : base; };
+const fmtMin = m => String(Math.round(m * 10) / 10);
 const SERIOUS = new Set(['Major', 'Misconduct', 'Game misconduct', 'Match']);
 const ROLES = [['away', 'Visiting coach'], ['home', 'Home coach'], ['ref', 'Referee']];
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -94,6 +100,7 @@ const pIdx = p => { const i = PERIODS.indexOf(p); return i < 0 ? 9 : i; };
 const evSort = (a, b) => pIdx(a.period) - pIdx(b.period) || (b.secs ?? 0) - (a.secs ?? 0);
 const side = (g, s) => s === 'home' ? (g.homeName || 'Home') : (g.awayName || 'Visitor');
 const pim = p => Number(p.min) || 0;
+const sumMin = n => Math.round(n * 10) / 10;
 const pimOf = (g, t) => g.pim ? (g.pim[t] || 0) : (g.penalties || []).filter(p => p.team === t).reduce((a, p) => a + pim(p), 0);
 function parseClock(s) { s = String(s || '').trim(); let m, sec; if (s.includes(':')) { [m, sec] = s.split(':').map(x => parseInt(x, 10)); } else { const d = s.replace(/\D/g, ''); if (!d) return null; if (d.length <= 2) { m = 0; sec = +d; } else { m = +d.slice(0, -2); sec = +d.slice(-2); } } if (isNaN(m) || isNaN(sec) || sec > 59 || m > 60 || m < 0) return null; return { clock: m + ':' + pad2(sec), secs: m * 60 + sec }; }
 const plabel = p => p ? (p.num ? '#' + p.num + ' ' : '') + p.name : '';
@@ -377,15 +384,15 @@ function clockFields(x, g) { return `<div class="grid"><div><label for="fPer">Pe
 function goalModal(t, x) {
   const g = G();
   modal(`${x ? 'Edit goal' : 'Goal'}: ${side(g, t)}`, `${clockFields(x, g)}<p class="small muted" style="margin:0">Type the clock as 5:43 or 543.</p><p id="fErr" class="small" style="color:var(--redink);margin:0"></p>`,
-    () => { const c = parseClock($('#fClk').value); if (!c) { $('#fErr').textContent = 'Enter the time remaining, such as 5:43.'; return false; }
+    () => { const c = parseClock($('#fClk').value); if (!c) { $('#fErr').textContent = 'Enter the time remaining, such as 5:43.'; return false; } const pl = rulesFor(g.division)?.period; if (pl && c.secs > pl * 60) { $('#fErr').textContent = `Periods are ${pl} minutes in ${ageOf(g.division)}U, so the time left can't be more than ${pl}:00.`; return false; }
       const goal = { id: x?.id || 'e' + uid(), team: t, period: $('#fPer').value, ...c };
       saveGame({ goals: (g.goals || []).filter(y => y.id !== goal.id).concat(goal).sort(evSort) }); refreshGame(); });
 }
 function penModal(t, x) {
   const g = G();
-  modal(`${x ? 'Edit penalty' : 'Penalty'}: ${side(g, t)}`, `${clockFields(x, g)}<div><label for="fPl">Player</label><select id="fPl">${playerOpts(g, t, x?.pid, 'Choose the player')}${opt('__bench', 'Bench (team penalty)', x?.pid === '__bench')}</select></div><div><label for="fIn">Infraction</label><select id="fIn">${INFR.map(i => opt(i, i, x?.infraction === i)).join('')}</select></div><div id="fInOW" class="hide"><label for="fInO">Describe the infraction</label><input id="fInO" value="${esc(x && !INFR.includes(x.infraction) ? x.infraction : '')}"></div><div><label for="fPt">Penalty</label><select id="fPt">${PTYPES.map(([k, m]) => opt(k, `${k} (${m} min)`, (x?.ptype || 'Minor') === k)).join('')}</select></div><p id="fErr" class="small" style="color:var(--redink);margin:0"></p>`,
-    () => { const err = m => { $('#fErr').textContent = m; return false; }; const c = parseClock($('#fClk').value); if (!c) return err('Enter the time remaining, such as 5:43.'); const pv = $('#fPl').value; const p = pv === '__bench' ? { pid: '__bench', num: '', name: 'Bench' } : findP(g, t, pv); if (!p) return err('Choose the player.'); let inf = $('#fIn').value; if (inf === 'Other') { inf = $('#fInO').value.trim(); if (!inf) return err('Describe the infraction.'); } const pt = PTYPES.find(z => z[0] === $('#fPt').value);
-      const pen = { id: x?.id || 'e' + uid(), team: t, period: $('#fPer').value, ...c, ...p, infraction: inf, ptype: pt[0], min: pt[1] };
+  modal(`${x ? 'Edit penalty' : 'Penalty'}: ${side(g, t)}`, `${clockFields(x, g)}<div><label for="fPl">Player</label><select id="fPl">${playerOpts(g, t, x?.pid, 'Choose the player')}${opt('__bench', 'Bench (team penalty)', x?.pid === '__bench')}</select></div><div><label for="fIn">Infraction</label><select id="fIn">${INFR.map(i => opt(i, i, x?.infraction === i)).join('')}</select></div><div id="fInOW" class="hide"><label for="fInO">Describe the infraction</label><input id="fInO" value="${esc(x && !INFR.includes(x.infraction) ? x.infraction : '')}"></div><div><label for="fPt">Penalty</label><select id="fPt">${PTYPES.map(([k]) => opt(k, `${k} (${fmtMin(penMinutes(g[t + 'Div'] || g.division, k))} min)`, (x?.ptype || 'Minor') === k)).join('')}</select></div><p id="fErr" class="small" style="color:var(--redink);margin:0"></p>`,
+    () => { const err = m => { $('#fErr').textContent = m; return false; }; const c = parseClock($('#fClk').value); if (!c) return err('Enter the time remaining, such as 5:43.'); const pl = rulesFor(g.division)?.period; if (pl && c.secs > pl * 60) return err(`Periods are ${pl} minutes in ${ageOf(g.division)}U, so the time left can't be more than ${pl}:00.`); const pv = $('#fPl').value; const p = pv === '__bench' ? { pid: '__bench', num: '', name: 'Bench' } : findP(g, t, pv); if (!p) return err('Choose the player.'); let inf = $('#fIn').value; if (inf === 'Other') { inf = $('#fInO').value.trim(); if (!inf) return err('Describe the infraction.'); } const pt = PTYPES.find(z => z[0] === $('#fPt').value);
+      const pen = { id: x?.id || 'e' + uid(), team: t, period: $('#fPer').value, ...c, ...p, infraction: inf, ptype: pt[0], min: penMinutes(g[t + 'Div'] || g.division, pt[0]) };
       saveGame({ penalties: (g.penalties || []).filter(y => y.id !== pen.id).concat(pen).sort(evSort) }); refreshGame(); });
   const tog = () => $('#fInOW').classList.toggle('hide', $('#fIn').value !== 'Other');
   if (x && !INFR.includes(x.infraction)) $('#fIn').value = 'Other'; tog(); $('#fIn').onchange = tog;
