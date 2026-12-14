@@ -346,6 +346,7 @@ function refreshGame() {
   const s = score(g), ed = editable();
   $('#gDone').classList.toggle('hide', !(g.status === 'final' && !isAdmin));
   $('#gReset').classList.toggle('hide', !(g.status === 'live' || (g.status === 'final' && isAdmin)));
+  $('#gSheet').classList.toggle('hide', !(g.status === 'final' || (isAdmin && g.status === 'live')));
   $('#gStatus').innerHTML = g.status === 'final' ? '<span class="pill final">Final</span>' : '<span class="pill live">Live</span>';
   $('#gSb').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${s.home}</div></div></div>
   <div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}${subCount(g) ? ' · <span class="pill sub">Subs used</span>' : ''}${isImported(g) ? ' · <span class="pill">Imported result</span>' : ''}${pubScore(g).capped ? ` · <span class="pill loan">Shown publicly as ${pubScore(g).away}–${pubScore(g).home} (${MAX_DIFF}-goal limit)</span>` : ''}</div>
@@ -451,6 +452,41 @@ $('#gFinal').onclick = async () => {
   else ok = await enqueue('g' + g.id, async () => { chk(await sb.rpc('sk_finalize', { p_code: sk.code })); sk.game.status = 'final'; sk.game.final = s; });
   if (ok) { toast('Game finalized.'); await loadBoard(); render(); }
 };
+/* ---------- printable game sheet ---------- */
+function sheetHTML(g, sg) {
+  const s = score(g), imp = isImported(g);
+  const per = t => PERIODS.map(p => imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length);
+  const players = t => (g.lineups?.[t] || []).map(p => `<tr><td class="n">${esc(p.num)}</td><td>${esc(p.name)}${p.goalie ? '<span class="tag g">G</span>' : ''}${p.sub ? '<span class="tag s">SUB</span>' : ''}${p.added ? '<span class="tag">ADDED</span>' : ''}${p.loaner ? `<span class="tag l">LOANER${p.rosterNum ? ', USUALLY #' + esc(p.rosterNum) : ''}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="2" style="color:#8a96a8">No lineup recorded</td></tr>';
+  const team = t => `<div class="gs-team"><div class="gs-band">${t === 'home' ? 'HOME (BLUE)' : 'AWAY (WHITE)'} TEAM: ${esc(side(g, t))}</div><table><thead><tr><th>NUMBER</th><th>NAME</th></tr></thead><tbody>${players(t)}</tbody></table>${(g.scratches?.[t] || []).length ? `<div class="vol"><b>SCRATCHED</b> ${g.scratches[t].map(p => esc(plabel(p))).join(', ')}</div>` : ''}<div class="vol"><b>COACHES</b> ${esc(g[t + 'Coach'] || '—')}</div></div>`;
+  const pens = t => { const r = (g.penalties || []).filter(p => p.team === t).sort(evSort); return `<div class="gs-team"><div class="gs-band">${t === 'home' ? 'HOME (BLUE)' : 'AWAY (WHITE)'} TEAM PENALTIES</div><table><thead><tr><th>NUMBER</th><th>NAME</th><th>PENALTY</th><th>PERIOD/TIME</th></tr></thead><tbody>${r.length ? r.map(p => `<tr><td class="n">${esc(p.num)}</td><td>${esc(p.name)}</td><td>${esc(p.infraction)}, ${esc(p.ptype)} (${pim(p)})</td><td class="pt">${esc(PLBL[p.period] || p.period)} · ${esc(p.clock)}</td></tr>`).join('') : '<tr><td colspan="4" style="color:#8a96a8">None</td></tr>'}</tbody></table></div>`; };
+  const sig = (r, l) => { const x = sg?.[r]; return `<div class="gs-sig"><div class="l">${l}</div>${x && typeof x.img === 'string' && x.img.startsWith('data:image/png') ? `<img src="${x.img}" alt="">` : '<div class="none">Not signed</div>'}<div>${x ? esc(x.name) + ' · ' + esc(new Date(x.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}</div></div>`; };
+  const status = g.status === 'final' ? 'Final' : g.status === 'live' ? 'In progress, not final' : 'Not started';
+  return `<div class="gs">
+  <div class="gs-top"><img src="img/logo-shield.png" alt=""><div><div class="t1">BLUE JACKETS HOCKEY LEAGUE</div><div class="t2">GAME SHEET</div></div><div class="code">Game code<b>${esc(fmtCode(g.code))}</b>${esc(status)}</div></div>
+  ${imp ? '<div class="gs-note">Final score imported from the paper scoresheet; lineups, penalties and signatures are on the original.</div>' : ''}
+  <div class="gs-info"><div><span>TIME AND DATE:</span>${esc(fmtTime(g.time))} ${esc(fmtDate(g.date))}</div><div><span>RINK:</span>${esc(g.rink || '—')}</div><div><span>REFEREES:</span>${(g.refs || []).map(esc).join(' / ') || '—'}</div><div><span>DIVISION:</span>${esc(g.division)}${g.counts === false ? ' (exhibition)' : ''}</div><div><span>GAME #:</span>${esc(g.gameNo || '—')}</div><div><span>SUBS USED:</span>${subCount(g) ? ['away', 'home'].filter(t => subList(g, t).length).map(t => esc(side(g, t)) + ' ' + subList(g, t).map(p => esc(plabel(p))).join(', ')).join('; ') : 'None'}</div></div>
+  <div class="gs-mid">${team('home')}
+    <div class="gs-center"><h4>SCOREKEEPING</h4><table><thead><tr><th></th>${PERIODS.map(p => `<th>${PLBL[p]}</th>`).join('')}<th>T</th></tr></thead><tbody><tr><td><b>HOME</b></td>${per('home').map(n => `<td>${n}</td>`).join('')}<td><b>${s.home}</b></td></tr><tr><td><b>AWAY</b></td>${per('away').map(n => `<td>${n}</td>`).join('')}<td><b>${s.away}</b></td></tr></tbody></table>
+      <h4 style="margin-top:10px">FINAL SCORE</h4><div class="gs-final"><div>${s.home}<small>HOME</small></div>–<div>${s.away}<small>AWAY</small></div></div>
+      ${pubScore(g).capped ? `<div style="font-size:7.5pt;color:#53627a">Posted as ${pubScore(g).home}–${pubScore(g).away} (${MAX_DIFF}-goal limit)</div>` : ''}
+      <div class="gs-line"><span class="v">${esc(g.scorekeeper || '')}</span>SCOREKEEPER NAME</div>
+      <div class="gs-line"><span class="v">${pimOf(g, 'home')} / ${pimOf(g, 'away')}</span>PENALTY MINUTES (HOME / AWAY)</div></div>
+    ${team('away')}</div>
+  <div class="gs-pen">${pens('home')}${pens('away')}</div>
+  <div class="gs-sigs">${sig('home', 'HOME TEAM COACH SIGNATURE')}${sig('away', 'AWAY TEAM COACH SIGNATURE')}${sig('ref', 'REFEREE SIGNATURE')}</div>
+  <div class="gs-foot"><span>${esc(g.awayName)} at ${esc(g.homeName)} · ${esc(g.division)}</span><span>Printed ${esc(new Date().toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))} from the Blue Jackets Hockey League Scorekeeper</span></div>
+</div>`;
+}
+async function printSheet(g, sg) {
+  const box = $('#printSheet'); box.innerHTML = sheetHTML(g, sg);
+  await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  const t = document.title; document.title = `Game sheet ${g.date} ${g.awayName} at ${g.homeName}`;
+  const done = () => { document.title = t; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done); setTimeout(done, 60000);
+  window.print();
+}
+const sheetBtn = () => { const g = G(); if (g) printSheet(g, sigs); };
+$('#gSheet').onclick = sheetBtn; $('#gSheet2').onclick = sheetBtn;
 $('#gReset').onclick = async () => {
   const g = G(); if (!g) return; const fin = g.status === 'final';
   if (fin && !isAdmin) return;
@@ -480,10 +516,11 @@ function schRows() {
 function renderSchedule() {
   fillDivSelect($('#schDiv'), 'All divisions');
   const rows = schRows();
-  $('#schOut').innerHTML = !loaded.admin ? '<div class="empty">Loading…</div>' : rows.length ? `<div class="card scroll"><table class="stack"><thead><tr><th>Date</th><th>Time</th><th>Division</th><th>Game</th><th>Rink</th><th>Game #</th><th>Code</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(g => `<tr><td>${esc(fmtDate(g.date))}</td><td>${esc(fmtTime(g.time))}</td><td>${esc(g.division)}</td><td><b>${esc(g.awayName)}</b> at <b>${esc(g.homeName)}</b>${g.status !== 'scheduled' ? ` <span class="muted">(${score(g).away}–${score(g).home})</span>` : ''}</td><td>${esc(g.rink)}</td><td>${esc(g.gameNo)}</td><td><span class="gcode">${esc(fmtCode(g.code))}</span></td><td>${g.status === 'final' ? '<span class="pill final">Final</span>' : g.status === 'live' ? '<span class="pill live">Live</span>' : '<span class="pill">Scheduled</span>'}</td><td><div class="row"><a class="btn sm" href="#game-${esc(g.id)}">Open</a><button class="btn sm" data-cp="${esc(g.id)}">Copy link</button><button class="btn sm" data-ed="${esc(g.id)}">Edit</button></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No games match. Schedule a game or import a schedule below.</div>';
+  $('#schOut').innerHTML = !loaded.admin ? '<div class="empty">Loading…</div>' : rows.length ? `<div class="card scroll"><table class="stack"><thead><tr><th>Date</th><th>Time</th><th>Division</th><th>Game</th><th>Rink</th><th>Game #</th><th>Code</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(g => `<tr><td>${esc(fmtDate(g.date))}</td><td>${esc(fmtTime(g.time))}</td><td>${esc(g.division)}</td><td><b>${esc(g.awayName)}</b> at <b>${esc(g.homeName)}</b>${g.status !== 'scheduled' ? ` <span class="muted">(${score(g).away}–${score(g).home})</span>` : ''}</td><td>${esc(g.rink)}</td><td>${esc(g.gameNo)}</td><td><span class="gcode">${esc(fmtCode(g.code))}</span></td><td>${g.status === 'final' ? '<span class="pill final">Final</span>' : g.status === 'live' ? '<span class="pill live">Live</span>' : '<span class="pill">Scheduled</span>'}</td><td><div class="row"><a class="btn sm" href="#game-${esc(g.id)}">Open</a>${g.status !== 'scheduled' ? `<button class="btn sm" data-sheet="${esc(g.id)}">Game sheet</button>` : ''}<button class="btn sm" data-cp="${esc(g.id)}">Copy link</button><button class="btn sm" data-ed="${esc(g.id)}">Edit</button></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No games match. Schedule a game or import a schedule below.</div>';
 }
 ['#schDiv', '#schSt', '#schFrom', '#schTo'].forEach(s => $(s).addEventListener('change', renderSchedule));
-$('#schOut').addEventListener('click', e => {
+$('#schOut').addEventListener('click', async e => {
+  const sh = e.target.closest('[data-sheet]'); if (sh) { const g = games[sh.dataset.sheet]; let sg = {}; try { sg = chk(await sb.from('signatures').select('data').eq('game_id', g.id).maybeSingle())?.data || {}; } catch (err) { toast('Could not load signatures: ' + errText(err)); } printSheet(g, sg); return; }
   const c = e.target.closest('[data-cp]'); if (c) { const g = games[c.dataset.cp]; copy(`${g.awayName} at ${g.homeName}, ${fmtDate(g.date)} ${fmtTime(g.time)}, ${g.rink}\nGame code: ${fmtCode(g.code)}\nScoresheet: ${gameLink(g.code)}`, 'Game code and link'); return; }
   const d = e.target.closest('[data-ed]'); if (d) gameModal(games[d.dataset.ed]);
 });

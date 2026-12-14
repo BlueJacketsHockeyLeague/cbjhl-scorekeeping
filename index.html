@@ -109,6 +109,54 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 #mdl{background:var(--panel);border-radius:14px;width:min(100%,620px);padding:20px;border-top:6px solid var(--red)}
 #mdl .mb{display:grid;gap:12px;margin:14px 0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;z-index:60;max-width:calc(100% - 24px);font-weight:500}
+
+/* ---------- printable game sheet ---------- */
+#printSheet{display:none}
+@media print{
+  @page{size:letter;margin:.35in}
+  body{background:#fff!important;color:#0b1f3a!important}
+  body>*:not(#printSheet){display:none!important}
+  #printSheet{display:block}
+}
+.gs{font:9.5pt/1.3 Inter,Arial,sans-serif;color:#0b1f3a;-webkit-print-color-adjust:exact;print-color-adjust:exact;width:7.8in;margin:0 auto}
+.gs *{box-sizing:border-box}
+.gs h4{margin:0;font:700 12pt/1.1 "Barlow Condensed",Arial,sans-serif;letter-spacing:.3px}
+.gs-top{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.gs-top img{width:62px;height:auto}
+.gs-top .t1{font:700 24pt/1 "Barlow Condensed",Arial,sans-serif;color:#1d3260}
+.gs-top .t2{font:700 22pt/1 "Barlow Condensed",Arial,sans-serif;color:#c8102e}
+.gs-top .code{margin-left:auto;text-align:right;font-size:8.5pt;color:#53627a}
+.gs-top .code b{display:block;font:700 15pt/1.1 "Barlow Condensed",Arial,sans-serif;color:#0b1f3a;letter-spacing:1px}
+.gs-info{display:grid;grid-template-columns:1.3fr 1fr 1.4fr;gap:4px 14px;border:1.5px solid #1d3260;border-radius:8px;padding:6px 10px;margin-bottom:8px}
+.gs-info div span{font:700 10.5pt "Barlow Condensed",Arial,sans-serif;color:#1d3260;margin-right:4px}
+.gs-mid{display:grid;grid-template-columns:1fr 1.55in 1fr;gap:10px;margin-bottom:8px}
+.gs-team{border:1.5px solid #1d3260;border-radius:8px;overflow:hidden}
+.gs-band{background:#1d3260;color:#fff;padding:4px 8px;font:700 11.5pt "Barlow Condensed",Arial,sans-serif}
+.gs table{width:100%;border-collapse:collapse}
+.gs th{font:700 7.5pt Inter,Arial,sans-serif;color:#c8102e;text-align:left;padding:2px 5px;border-bottom:1px solid #c8102e}
+.gs td{padding:1.5px 5px;border-bottom:1px solid #e3e8ef;vertical-align:top}
+.gs td.n{width:32px;text-align:right;font-weight:700}
+.gs .tag{font-size:7pt;font-weight:700;border-radius:3px;padding:0 3px;margin-left:3px;background:#e7eef7}
+.gs .tag.g{background:#1d3260;color:#fff}.gs .tag.s{background:#c8102e;color:#fff}.gs .tag.l{background:#f2c94c}
+.gs .vol{padding:4px 6px;font-size:8.5pt;border-top:1px dashed #c8102e}
+.gs .vol b{color:#c8102e;font:700 9pt "Barlow Condensed",Arial,sans-serif}
+.gs-center{text-align:center}
+.gs-center h4{color:#1d3260;margin:2px 0 4px}
+.gs-center table th{text-align:center;color:#1d3260;border-bottom-color:#1d3260}.gs-center table td{text-align:center}
+.gs-final{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0}
+.gs-final div{border:1.5px solid #1d3260;border-radius:6px;width:.6in;padding:2px 0;font:700 22pt/1 "Barlow Condensed",Arial,sans-serif}
+.gs-final small{display:block;font:600 6.5pt Inter,Arial;color:#53627a}
+.gs-line{margin-top:10px;font:700 7.5pt "Barlow Condensed",Arial,sans-serif;color:#c8102e}
+.gs-line .v{display:block;min-height:15px;font:500 9.5pt Inter,Arial;color:#0b1f3a;border-bottom:1px solid #c8102e;padding-bottom:1px;margin-bottom:2px}
+.gs td.pt{white-space:nowrap;width:1%}
+.gs-pen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.gs-sigs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:4px}
+.gs-sig{border-top:1.5px solid #c8102e;padding-top:3px;font-size:8pt}
+.gs-sig .l{font:700 9pt "Barlow Condensed",Arial,sans-serif;color:#c8102e}
+.gs-sig img{display:block;height:44px;max-width:100%;object-fit:contain;margin:2px 0}
+.gs-sig .none{height:44px;display:flex;align-items:center;color:#8a96a8}
+.gs-foot{margin-top:8px;font-size:7.5pt;color:#53627a;display:flex;justify-content:space-between;gap:10px;border-top:1px solid #d6dee8;padding-top:4px}
+.gs-note{background:#fdf3d0;border-radius:6px;padding:4px 8px;font-size:8.5pt;margin-bottom:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -193,8 +241,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 </section>
 
 <section id="v-game" class="hide">
-  <div class="vhead"><a href="#scores" class="btn sm" id="gBack">← Scores</a><div class="row"><button class="btn sm hide" id="gReset" type="button" style="color:var(--redink)">Reset game</button><span id="gStatus"></span></div></div>
-  <div id="gDone" class="done hide">This game is final and has been posted to the standings. Thank you!</div>
+  <div class="vhead"><a href="#scores" class="btn sm" id="gBack">← Scores</a><div class="row"><button class="btn sm navy hide" id="gSheet" type="button">Download game sheet</button><button class="btn sm hide" id="gReset" type="button" style="color:var(--redink)">Reset game</button><span id="gStatus"></span></div></div>
+  <div id="gDone" class="done hide row" style="justify-content:space-between"><span>This game is final and has been posted to the standings. Thank you!</span><button class="btn sm" type="button" id="gSheet2" style="color:var(--navy)">Download game sheet</button></div>
   <div id="gSb"></div>
   <div id="gAct"></div>
   <div class="two sec">
@@ -276,10 +324,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 
 <div id="ovl" class="hide" role="dialog" aria-modal="true" aria-labelledby="mT"><div id="mdl"><h3 id="mT"></h3><div class="mb" id="mB"></div><div class="row" style="justify-content:flex-end"><button class="btn" id="mX">Cancel</button><button class="btn red" id="mOk">Save</button></div></div></div>
 <footer><img src="img/logo-full.png" alt="Blue Jackets Hockey League, presented by Tim Hortons" width="150" height="186"><div>Blue Jackets Hockey League</div></footer>
+<div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141353"></script>
+<script src="config.js?v=202612141449"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141353"></script>
+<script src="app.js?v=202612141449"></script>
 </body>
 </html>
