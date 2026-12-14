@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Jackets Hockey League Scorekeeper</title>
+<meta name="description" content="Live scores, standings and digital game sheets for the Blue Jackets Hockey League.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f5f9,#07111f);--panel:light-dark(#ffffff,#0f1c2f);--ink:light-dark(#0b1f3a,#e8eef6);--muted:light-dark(#53627a,#9fadc0);--line:light-dark(#d6dee8,#24354e);--ice:light-dark(#e7eef7,#14263e);--navy:#041e42;--navy2:#0b2d5c;--red:#c8102e;--redink:light-dark(#b30e29,#ff5a72);--ok:light-dark(#0b7148,#4fd093)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;margin:0}
+h2{font-size:32px;margin:0 0 12px}h3{font-size:22px;margin:0 0 8px}
+a{color:inherit}.muted{color:var(--muted)}.small{font-size:13px}
+.scroll{overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);width:100%}
+textarea{min-height:120px;resize:vertical}
+:focus-visible{outline:3px solid #4fa3ff;outline-offset:2px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sec{margin-top:24px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.hide{display:none!important}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ice)}
+.pill.live{background:var(--red);color:#fff}.pill.final{background:var(--navy);color:#fff}.pill.sub{background:var(--red);color:#fff}.pill.loan{background:#f2c94c;color:#10223a}
+.empty{padding:28px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
+.hot{color:var(--redink);font-weight:700}
+code{background:var(--ice);padding:1px 5px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
+.chk{width:22px!important;height:22px;min-height:0!important;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+
+header{background:var(--navy);color:#fff;border-bottom:5px solid var(--red)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-block:14px}
+header h1{font-size:clamp(24px,4vw,34px);flex:1 1 300px}
+header h1 a{text-decoration:none}
+header h1 span{display:block;font-family:Inter,sans-serif;font-size:13px;font-weight:500;opacity:.8;margin-top:4px}
+nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+nav a,nav button{color:#fff;text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:flex;align-items:center;background:none;border:0;cursor:pointer}
+nav a[aria-current=page]{background:#fff;color:var(--navy)}
+nav .out{border:1px solid rgba(255,255,255,.45)}
+#role{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.15);color:#fff;white-space:nowrap}
+#conn{font-size:13px;padding:6px 16px;background:var(--ice);text-align:center}
+main{padding-block:24px 64px}
+.vhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.gcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.gcard{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.gcard:hover{border-color:var(--navy2)}
+.gline{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:18px}
+.gline b{font-family:"Barlow Condensed";font-size:28px;line-height:1}
+.hero{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-bottom:28px}
+.codebox{background:var(--navy);color:#fff;border-radius:14px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.codebox p{margin:0;opacity:.85}
+.codebox input{font-family:"Barlow Condensed";font-size:26px;letter-spacing:2px;text-transform:uppercase;color:var(--ink)}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.plist .num{font-family:"Barlow Condensed";font-size:20px;width:36px;text-align:right;flex:none}
+.plist .pnum{width:60px;min-height:40px;padding:4px 6px;text-align:center;font-family:"Barlow Condensed";font-size:19px;flex:none}
+.plist .scr{color:var(--redink);font-size:13px;font-weight:600;margin-left:auto}
+.subbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.sb{background:var(--navy);color:#fff;border-radius:14px;padding:18px;border-bottom:5px solid var(--red)}
+.sbteams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;text-align:center}
+.sbteam .nm{font-weight:700;font-size:clamp(16px,3vw,22px)}
+.sbteam .sd{font-size:12px;opacity:.75}
+.sbscore{font-family:"Barlow Condensed";font-size:clamp(56px,11vw,96px);font-weight:700;line-height:1}
+.sbmid{font-family:"Barlow Condensed";font-size:22px;opacity:.85}
+.sbinfo{text-align:center;font-size:13px;opacity:.85;margin-top:10px}
+.pers{display:flex;gap:6px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.pers button{min-width:56px;min-height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-weight:700;cursor:pointer}
+.pers button[aria-pressed=true]{background:#fff;color:var(--navy)}
+.acts{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.acts .grp{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.acts .lbl{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--muted);text-align:center}
+.acts .btn{min-height:56px;font-size:17px}
+@media(max-width:560px){.acts{grid-template-columns:1fr}}
+.ev{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev .t{font-family:"Barlow Condensed";font-size:20px;line-height:1.1}
+.ev .k{font-weight:700}.ev .k.g{color:var(--ok)}.ev .k.p{color:var(--redink)}
+.sigs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.pad{width:100%;height:150px;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;display:block;cursor:crosshair}
+.sigimg{background:#fff;border-radius:8px;border:1px solid var(--line);width:100%;height:120px;object-fit:contain;display:block}
+.signed{color:var(--ok);font-weight:600;font-size:14px}
+.flt{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-bottom:16px}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
+.kpis{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0 16px}
+.kpis div b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
+.tcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.tcard{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.tcard b{display:block}
+.gcode{font-family:"Barlow Condensed";font-size:20px;letter-spacing:1px;white-space:nowrap}
+.done{background:var(--ok);color:#fff;border-radius:12px;padding:16px;font-weight:600;margin-bottom:16px}
+#ovl{position:fixed;inset:0;background:rgba(4,15,32,.6);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow-y:auto}
+#mdl{background:var(--panel);border-radius:14px;width:min(100%,620px);padding:20px;border-top:6px solid var(--red)}
+#mdl .mb{display:grid;gap:12px;margin:14px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;z-index:60;max-width:calc(100% - 24px);font-weight:500}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><a href="#scores">Blue Jackets Hockey League Scorekeeper</a><span id="seasonLbl">Scores, standings and game sheets</span></h1>
+    <nav id="nav">
+      <a href="#scores">Scores</a><a href="#standings">Standings</a>
+      <a href="#schedule" class="adm hide">Schedule</a><a href="#penalties" class="adm hide">Penalties</a><a href="#setup" class="adm hide">Setup</a>
+      <span id="role" class="hide"></span>
+      <a href="#signin" id="btnSignin">Admin sign in</a>
+      <button id="btnOut" class="out hide" type="button">Sign out</button>
+    </nav>
+  </div>
+</header>
+<div id="conn">Loading…</div>
+
+<main class="wrap">
+
+<section id="v-scores" class="hide">
+  <div class="hero">
+    <form class="codebox" id="codeForm">
+      <div><h2 style="margin-bottom:6px">Scorekeeper</h2><p>Enter the game code from your calendar event to open that game's sheet.</p></div>
+      <div><label for="codeIn" style="color:#fff">Game code</label><div class="row"><input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QX-9PTM" style="flex:1 1 180px"><button class="btn red" type="submit">Open game</button></div><p id="codeMsg" class="small" style="margin-top:6px"></p></div>
+    </form>
+    <div><h3>Live now</h3><div id="liveList"></div></div>
+  </div>
+  <div id="myGame" class="hide" style="margin-bottom:24px"></div>
+  <h2>Upcoming</h2>
+  <div id="upList" style="margin-bottom:28px"></div>
+  <div class="vhead"><h2 style="margin:0">Completed games</h2>
+    <div style="width:min(100%,260px)"><label for="gDivF">Division</label><select id="gDivF"></select></div></div>
+  <div id="finList"></div>
+</section>
+
+<section id="v-standings" class="hide">
+  <div class="vhead"><h2 style="margin:0">Standings</h2>
+    <div class="row"><div style="width:min(100%,260px)"><label for="sDiv">Division</label><select id="sDiv"></select></div><button class="btn" id="sCsv" style="align-self:end">Export CSV</button></div></div>
+  <p class="muted small" style="margin-top:0">Finalized games only. Two points for a win, one for a tie. Ties broken by wins, then goal difference, then goals for.</p>
+  <div id="sOut"></div>
+</section>
+
+<section id="v-signin" class="hide">
+  <form class="card" id="signForm" style="max-width:440px;margin:20px auto">
+    <h2>Admin sign in</h2>
+    <div><label for="siEmail">Email</label><input id="siEmail" type="email" autocomplete="username" required></div>
+    <div style="margin-top:12px"><label for="siPass">Password</label><input id="siPass" type="password" autocomplete="current-password" required></div>
+    <div class="row" style="margin-top:16px"><button class="btn navy" type="submit" id="siGo">Sign in</button><span id="siMsg" class="small" style="color:var(--redink)"></span></div>
+    <p class="small muted">Scorekeepers don't sign in; they use the game code on the Scores page.</p>
+  </form>
+</section>
+
+<section id="v-locked" class="hide">
+  <div class="empty" style="max-width:640px;margin:40px auto"><h2>Admins only</h2><p style="margin:0">Sign in with an admin account to see this page.</p><p style="margin:16px 0 0"><a class="btn navy" href="#signin">Admin sign in</a></p></div>
+</section>
+
+<section id="v-public" class="hide">
+  <div class="vhead"><a href="#scores" class="btn sm">← Scores</a></div>
+  <div id="pubOut"></div>
+</section>
+
+<section id="v-lineup" class="hide">
+  <div class="vhead"><h2 style="margin:0">Start the game</h2><a href="#scores" class="btn" id="luBack">Back</a></div>
+  <form id="newForm" class="card">
+    <div id="luHead"></div>
+    <div class="grid sec">
+      <div><label for="nRef1">Referee</label><input id="nRef1" autocomplete="off"></div>
+      <div><label for="nRef2">Second referee / linesman</label><input id="nRef2" autocomplete="off"></div>
+      <div><label for="nSk">Scorekeeper</label><input id="nSk" autocomplete="name"></div>
+    </div>
+    <h3 class="sec">Lineups</h3>
+    <p class="muted small" style="margin-top:0">Every rostered player starts as dressed. Untick a player to scratch them. If a player is wearing a loaner jersey, change their number in the box; it changes for this game only. Only league-approved subs can be added, and the game will be flagged as using subs.</p>
+    <div class="two" id="nRost"></div>
+    <div class="row sec"><button class="btn red" type="submit" id="nGo">Start game</button><span id="nMsg" class="small" style="color:var(--redink)"></span></div>
+  </form>
+</section>
+
+<section id="v-game" class="hide">
+  <div class="vhead"><a href="#scores" class="btn sm" id="gBack">← Scores</a><span id="gStatus"></span></div>
+  <div id="gDone" class="done hide">This game is final and has been posted to the standings. Thank you!</div>
+  <div id="gSb"></div>
+  <div id="gAct"></div>
+  <div class="two sec">
+    <div class="card"><h3>Box score</h3><div id="gBox" class="scroll"></div></div>
+    <div class="card"><h3>Officials</h3><div id="gOff"></div></div>
+  </div>
+  <div class="card sec"><h3>Game log</h3><div id="gLog"></div></div>
+  <div class="two sec" id="gLine"></div>
+  <div class="card sec" id="gSignCard"><h3 id="gSignH">Finish game: signatures</h3><p class="muted small" id="gSignP" style="margin-top:0">Each coach and the referee types their name and signs with a finger or mouse. When all three have signed, finalize the game to lock the sheet and post it to the standings.</p><div class="sigs" id="gSign"></div>
+    <div class="row sec" id="gFinRow"><button class="btn red" id="gFinal" disabled>Finalize game</button><span class="muted small" id="gFinMsg"></span></div>
+    <div class="row sec hide" id="gAdminRow"><button class="btn" id="gReopen">Reopen game for corrections</button><button class="btn" id="gDel" style="color:var(--redink)">Delete game</button></div>
+  </div>
+</section>
+
+<section id="v-schedule" class="hide">
+  <div class="vhead"><h2 style="margin:0">Schedule and game codes</h2>
+    <div class="row"><button class="btn" id="schCsv">Export codes CSV</button><button class="btn red" id="schNew">Schedule a game</button></div></div>
+  <p class="muted small" style="margin-top:0">Each game gets its own code. Put the code, or the game link, in the calendar event; the scorekeeper enters it on the Scores page.</p>
+  <div class="card flt">
+    <div><label for="schDiv">Division</label><select id="schDiv"></select></div>
+    <div><label for="schSt">Status</label><select id="schSt"><option value="">All</option><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="final">Final</option></select></div>
+    <div><label for="schFrom">From</label><input id="schFrom" type="date"></div>
+    <div><label for="schTo">To</label><input id="schTo" type="date"></div>
+  </div>
+  <div id="schOut"></div>
+  <div class="card sec">
+    <h3>Import a schedule</h3>
+    <p class="small muted" style="margin-top:0">CSV columns: <code>Date, Time, Rink, Home, Away, Game number</code>, plus <code>Division</code> if a team name appears in more than one division. Dates as 2027-01-09 or 1/9/2027; times as 9:30 AM or 09:30.</p>
+    <div class="row"><input type="file" id="siFile" accept=".csv,text/csv" style="flex:1 1 220px"><button class="btn sm" type="button" id="siTpl">Download template</button></div>
+    <div style="margin-top:10px"><label for="siText">Or paste CSV rows</label><textarea id="siText"></textarea></div>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" id="siPrev">Preview</button><button class="btn red" type="button" id="siGoImp" disabled>Import</button><span id="siImpMsg" class="small muted"></span></div>
+    <div id="siOut" class="scroll" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<section id="v-penalties" class="hide">
+  <div class="vhead"><h2 style="margin:0">Penalty report</h2>
+    <div class="row"><button class="btn" id="pCsvS">Export player summary</button><button class="btn navy" id="pCsvD">Export penalty detail</button></div></div>
+  <div class="card flt">
+    <div><label for="pDiv">Division</label><select id="pDiv"></select></div>
+    <div><label for="pTeam">Team</label><select id="pTeam"></select></div>
+    <div><label for="pQ">Player name or number</label><input id="pQ" type="search" autocomplete="off"></div>
+    <div><label for="pFrom">From</label><input id="pFrom" type="date"></div>
+    <div><label for="pTo">To</label><input id="pTo" type="date"></div>
+    <div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="pLive" class="chk"> Include games still in progress</label></div>
+  </div>
+  <div class="kpis" id="pKpi"></div>
+  <h3>By player</h3>
+  <p class="muted small" style="margin-top:0">Select a player to see only their penalties. Majors, misconducts and match penalties are marked in red.</p>
+  <div id="pSum"></div>
+  <h3 class="sec">Every penalty</h3>
+  <div id="pDet"></div>
+</section>
+
+<section id="v-setup" class="hide">
+  <div class="vhead"><h2 style="margin:0">Season setup</h2></div>
+  <div class="two">
+    <form class="card" id="cfgForm">
+      <h3>League settings</h3>
+      <div><label for="cSeason">Season</label><input id="cSeason"></div>
+      <div style="margin-top:12px"><label for="cDivs">Divisions, one per line</label><textarea id="cDivs"></textarea></div>
+      <div style="margin-top:12px"><label for="cRinks">Rinks, one per line</label><textarea id="cRinks"></textarea></div>
+      <div class="row" style="margin-top:12px"><button class="btn navy" type="submit">Save settings</button><span id="cMsg" class="small muted"></span></div>
+    </form>
+    <div class="card">
+      <h3>Upload teams and rosters</h3>
+      <p class="small muted" style="margin-top:0">One CSV for the whole league, one row per person. Columns: <code>Division, Team, Number, Player, Role</code>. A League Apps export (First Name, Last Name, Team, Role) works too: Division can be left out for teams that already exist, coaches and managers go on the team's staff list, and Number is optional. Uploading a team that already exists replaces its roster; games already played keep the lineup they were scored with.</p>
+      <div class="row"><input type="file" id="uFile" accept=".csv,text/csv" style="flex:1 1 220px"><button class="btn sm" type="button" id="uTpl">Download template</button></div>
+      <div style="margin-top:10px"><label for="uText">Or paste CSV rows</label><textarea id="uText"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" id="uPrev">Preview</button><button class="btn red" type="button" id="uGo" disabled>Import</button><span id="uMsg" class="small muted"></span></div>
+      <div id="uOut" class="scroll" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="vhead sec"><h2 style="margin:0">Teams</h2><button class="btn" id="tNew">Add a team</button></div>
+  <div id="tOut"></div>
+</section>
+
+</main>
+
+<div id="ovl" class="hide" role="dialog" aria-modal="true" aria-labelledby="mT"><div id="mdl"><h3 id="mT"></h3><div class="mb" id="mB"></div><div class="row" style="justify-content:flex-end"><button class="btn" id="mX">Cancel</button><button class="btn red" id="mOk">Save</button></div></div></div>
+<div id="toast" class="hide"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
