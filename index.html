@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blue Jackets Hockey League Scorekeeper</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
 <meta name="description" content="Live scores, standings and digital game sheets for the Blue Jackets Hockey League.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -42,7 +43,10 @@ code{background:var(--ice);padding:1px 5px;border-radius:4px;font-size:14px;over
 
 header{background:var(--navy);color:#fff;border-bottom:5px solid var(--red)}
 header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-block:14px}
-header h1{font-size:clamp(24px,4vw,34px);flex:1 1 300px}
+header h1{font-size:clamp(24px,4vw,34px);flex:1 1 260px}
+.brand{flex:none;display:block;line-height:0}.brand img{width:clamp(52px,8vw,72px);height:auto;display:block}
+footer{background:#fff;color:#53627a;border-top:5px solid var(--navy);padding:24px 16px;text-align:center;font-size:13px}
+footer img{width:150px;height:auto;display:block;margin:0 auto 8px}
 header h1 a{text-decoration:none}
 header h1 span{display:block;font-family:Inter,sans-serif;font-size:13px;font-weight:500;opacity:.8;margin-top:4px}
 nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
@@ -66,6 +70,8 @@ main{padding-block:24px 64px}
 .plist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .plist .num{font-family:"Barlow Condensed";font-size:20px;width:36px;text-align:right;flex:none}
 .plist .pnum{width:60px;min-height:40px;padding:4px 6px;text-align:center;font-family:"Barlow Condensed";font-size:19px;flex:none}
+.plist .gk{display:flex;align-items:center;gap:6px;margin:0 0 0 auto;font-size:13px;font-weight:600;white-space:nowrap}
+.plist .scr+.gk,.plist .scr{margin-left:auto}
 .plist .scr{color:var(--redink);font-size:13px;font-weight:600;margin-left:auto}
 .subbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .sb{background:var(--navy);color:#fff;border-radius:14px;padding:18px;border-bottom:5px solid var(--red)}
@@ -109,6 +115,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <body>
 <header>
   <div class="wrap">
+    <a href="#scores" class="brand" aria-label="Blue Jackets Hockey League home"><img src="img/logo-shield.png" alt="Blue Jackets Hockey League" width="72" height="72"></a>
     <h1><a href="#scores">Blue Jackets Hockey League Scorekeeper</a><span id="seasonLbl">Scores, standings and game sheets</span></h1>
     <nav id="nav">
       <a href="#scores">Scores</a><a href="#standings">Standings</a>
@@ -264,10 +271,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 </main>
 
 <div id="ovl" class="hide" role="dialog" aria-modal="true" aria-labelledby="mT"><div id="mdl"><h3 id="mT"></h3><div class="mb" id="mB"></div><div class="row" style="justify-content:flex-end"><button class="btn" id="mX">Cancel</button><button class="btn red" id="mOk">Save</button></div></div></div>
+<footer><img src="img/logo-full.png" alt="Blue Jackets Hockey League, presented by Tim Hortons" width="150" height="186"><div>Blue Jackets Hockey League</div></footer>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141324"></script>
+<script src="config.js?v=202612141343"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141324"></script>
+<script src="app.js?v=202612141343"></script>
 </body>
 </html>

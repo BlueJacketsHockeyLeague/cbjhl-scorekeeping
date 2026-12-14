@@ -87,6 +87,9 @@ const gameList = () => isAdmin ? Object.values(games) : (board.games || []);
 const allDivs = () => { const s = [...((isAdmin ? cfg.divisions : board.config?.divisions) || [])]; teamList().forEach(t => { if (t.division && !s.includes(t.division)) s.push(t.division); }); return s; };
 const teamsIn = d => teamList().filter(t => !d || t.division === d).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
 const score = g => { const s = { home: 0, away: 0 }; (g.goals || []).forEach(x => { if (s[x.team] !== undefined) s[x.team]++; }); return s; };
+const MAX_DIFF = 6;
+const capScore = s => { const d = s.home - s.away; return Math.abs(d) <= MAX_DIFF ? { ...s, capped: false } : d > 0 ? { home: s.away + MAX_DIFF, away: s.away, capped: true } : { home: s.home, away: s.home + MAX_DIFF, capped: true }; };
+const pubScore = g => capScore(score(g));
 const pIdx = p => { const i = PERIODS.indexOf(p); return i < 0 ? 9 : i; };
 const evSort = (a, b) => pIdx(a.period) - pIdx(b.period) || (b.secs ?? 0) - (a.secs ?? 0);
 const side = (g, s) => s === 'home' ? (g.homeName || 'Home') : (g.awayName || 'Visitor');
@@ -181,7 +184,7 @@ function fillDivSelect(sel, allLabel) { const v = sel.value; sel.innerHTML = (al
 
 /* ---------- scores (public) ---------- */
 function gcard(g) {
-  const s = score(g), sched = g.status === 'scheduled';
+  const s = pubScore(g), sched = g.status === 'scheduled';
   const pill = g.status === 'final' ? '<span class="pill final">Final</span>' : sched ? '' : '<span class="pill live">Live · ' + esc(PLBL[g.period] || g.period || '1st') + '</span>';
   return `<a class="gcard" href="#game-${esc(g.id)}"><div class="row small muted" style="justify-content:space-between;margin-bottom:6px"><span>${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''}</span>${pill}</div><div class="gline"><span>${esc(g.awayName)}</span><b>${sched ? '' : s.away}</b></div><div class="gline"><span>${esc(g.homeName)}</span><b>${sched ? '' : s.home}</b></div><div class="small muted" style="margin-top:4px">${esc(g.rink || '')}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''} ${!sched && subCount(g) ? '<span class="pill sub">Subs used</span>' : ''}</div></a>`;
 }
@@ -205,12 +208,12 @@ $('#gDivF').onchange = renderScores;
 function renderPublic() {
   const g = (board.games || []).find(x => x.id === arg) || (isAdmin ? games[arg] : null);
   if (!g) { $('#pubOut').innerHTML = `<div class="empty">${loaded.board ? 'This game was not found.' : 'Loading…'}</div>`; return; }
-  const s = score(g), sched = g.status === 'scheduled';
-  const imp = isImported(g), row = t => `<tr><td>${esc(side(g, t))}</td>${PERIODS.map(p => `<td class="n">${imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`;
+  const s = pubScore(g), sched = g.status === 'scheduled';
+  const imp = isImported(g) || s.capped, row = t => `<tr><td>${esc(side(g, t))}</td>${PERIODS.map(p => `<td class="n">${imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`;
   const goals = [...(g.goals || [])].sort(evSort);
   $('#pubOut').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${sched ? '–' : s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : sched ? 'Scheduled' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${sched ? '–' : s.home}</div></div></div><div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}</div></div>
   ${sched ? '<p class="muted sec">This game has not started yet. Scorekeepers: enter your game code on the Scores page.</p>' : `<div class="two sec"><div class="card"><h3>Box score</h3><div class="scroll"><table><thead><tr><th>Team</th>${PERIODS.map(p => `<th class="n">${PLBL[p]}</th>`).join('')}<th class="n">Total</th><th class="n">PIM</th></tr></thead><tbody>${row('away')}${row('home')}</tbody></table></div></div>
-  <div class="card"><h3>Goals</h3>${isImported(g) ? '<p class="muted">Final score imported from the paper scoresheet.</p>' : goals.length ? goals.map(x => `<div class="ev" style="grid-template-columns:64px minmax(0,1fr)"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div><span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b></div></div>`).join('') : '<p class="muted">No goals yet.</p>'}</div></div>`}`;
+  <div class="card"><h3>Goals</h3>${s.capped ? `<p class="muted">League rule: scores are shown with a goal difference of no more than ${MAX_DIFF}.</p>` : isImported(g) ? '<p class="muted">Final score imported from the paper scoresheet.</p>' : goals.length ? goals.map(x => `<div class="ev" style="grid-template-columns:64px minmax(0,1fr)"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div><span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b></div></div>`).join('') : '<p class="muted">No goals yet.</p>'}</div></div>`}`;
 }
 
 /* ---------- standings ---------- */
@@ -218,7 +221,7 @@ function standings(div) {
   const rows = {}; teamsIn(div).forEach(t => { rows[t.id] = { id: t.id, name: t.name, gp: 0, w: 0, l: 0, t: 0, pts: 0, gf: 0, ga: 0, pim: 0 }; });
   const played = [];
   gameList().forEach(g => {
-    if (g.status !== 'final' || g.counts === false) return; const s = score(g); played.push({ h: g.homeId, a: g.awayId, s });
+    if (g.status !== 'final' || g.counts === false) return; const s = pubScore(g); played.push({ h: g.homeId, a: g.awayId, s });
     [['home', 'away'], ['away', 'home']].forEach(([me, op]) => { const r = rows[g[me + 'Id']]; if (!r) return; r.gp++; r.gf += s[me]; r.ga += s[op]; if (s[me] > s[op]) { r.w++; r.pts += 2; } else if (s[me] < s[op]) r.l++; else { r.t++; r.pts++; } r.pim += pimOf(g, me); });
   });
   const list = Object.values(rows);
@@ -257,11 +260,12 @@ $('#signForm').addEventListener('submit', async e => {
 $('#btnOut').onclick = async () => { try { await sb.auth.signOut(); } catch {} isAdmin = false; teams = {}; games = {}; loaded.admin = false; location.hash = 'scores'; render(); };
 
 /* ---------- lineup (start a scheduled game) ---------- */
-let nScr, nSubs, nNum, nSubOn;
+let nScr, nSubs, nNum, nSubOn, nG;
 const teamOf = (g, s) => isAdmin ? teams[g[s + 'Id']] : sk?.[s + 'Team'];
 function buildLineup() {
   const g = G(); if (!g) return;
   nScr = { home: new Set(), away: new Set() }; nSubs = { home: [], away: [] }; nNum = { home: {}, away: {} }; nSubOn = { home: false, away: false };
+  nG = { home: new Set(), away: new Set() }; ['home', 'away'].forEach(s => ((teamOf(g, s) || {}).roster || []).forEach(p => { if (/^g$/i.test(p.pos || '')) nG[s].add(p.id); }));
   $('#nRef1').value = (g.refs || [])[0] || ''; $('#nRef2').value = (g.refs || [])[1] || ''; $('#nMsg').textContent = '';
   try { $('#nSk').value = g.scorekeeper || localStorage.getItem('sk-name') || ''; } catch { $('#nSk').value = g.scorekeeper || ''; }
   $('#luBack').setAttribute('href', isAdmin ? '#schedule' : '#scores');
@@ -277,12 +281,13 @@ function renderNewRosters() {
     const dressed = ros.filter(p => !nScr[s].has(p.id)).length + nSubs[s].length;
     const subN = nSubs[s].filter(p => p.sub).length;
     const addRow = `<div class="row" style="margin-top:10px"><input placeholder="#" data-subn="${s}" style="width:70px" inputmode="numeric"><input placeholder="Player name" data-subm="${s}" style="flex:1 1 140px"><button type="button" class="btn sm" data-addsub="${s}">${open ? 'Add player' : 'Add sub'}</button></div>`;
-    return `<div class="card">${head}<p class="small muted" style="margin:0 0 6px">${dressed} dressed${nScr[s].size ? ' · ' + nScr[s].size + ' scratched' : ''}${subN ? ' · <b style="color:var(--redink)">' + subN + ' sub' + (subN > 1 ? 's' : '') + '</b>' : ''}${tt.coach ? ' · Coach ' + esc(tt.coach) : ''}</p><ul class="plist">${ros.map(p => { const ov = nNum[s][p.id], loan = ov !== undefined; return `<li><input type="checkbox" class="chk" data-s="${s}" data-p="${esc(p.id)}" ${nScr[s].has(p.id) ? '' : 'checked'} aria-label="Dressed: ${esc(p.name)}"><input class="pnum" data-ns="${s}" data-np="${esc(p.id)}" value="${esc(loan ? ov : p.num)}" inputmode="numeric" maxlength="3" aria-label="Number for this game: ${esc(p.name)}"${nScr[s].has(p.id) ? ' disabled' : ''}><span>${esc(p.name)}${p.pos ? ' <span class="muted small">' + esc(p.pos) + '</span>' : ''} <span class="pill loan${loan ? '' : ' hide'}">Loaner #</span></span>${nScr[s].has(p.id) ? '<span class="scr">Scratched</span>' : ''}</li>`; }).join('')}${nSubs[s].map((p, i) => `<li><span style="width:22px"></span><span class="num">${esc(p.num)}</span><span>${esc(p.name)} ${p.sub ? '<span class="pill sub">League-approved sub</span>' : '<span class="pill">Added for this game</span>'}</span><button type="button" class="btn sm" data-rmsub="${s}" data-i="${i}" style="margin-left:auto">Remove</button></li>`).join('')}</ul>
+    return `<div class="card">${head}<p class="small muted" style="margin:0 0 6px">${dressed} dressed · ${[...nG[s]].filter(id => !nScr[s].has(id)).length} goalie${[...nG[s]].filter(id => !nScr[s].has(id)).length === 1 ? '' : 's'}${nScr[s].size ? ' · ' + nScr[s].size + ' scratched' : ''}${subN ? ' · <b style="color:var(--redink)">' + subN + ' sub' + (subN > 1 ? 's' : '') + '</b>' : ''}${tt.coach ? ' · Coach ' + esc(tt.coach) : ''}</p><ul class="plist">${ros.map(p => { const ov = nNum[s][p.id], loan = ov !== undefined; return `<li><input type="checkbox" class="chk" data-s="${s}" data-p="${esc(p.id)}" ${nScr[s].has(p.id) ? '' : 'checked'} aria-label="Dressed: ${esc(p.name)}"><input class="pnum" data-ns="${s}" data-np="${esc(p.id)}" value="${esc(loan ? ov : p.num)}" inputmode="numeric" maxlength="3" aria-label="Number for this game: ${esc(p.name)}"${nScr[s].has(p.id) ? ' disabled' : ''}><span>${esc(p.name)}${p.pos ? ' <span class="muted small">' + esc(p.pos) + '</span>' : ''} <span class="pill loan${loan ? '' : ' hide'}">Loaner #</span></span>${nScr[s].has(p.id) ? '<span class="scr">Scratched</span>' : `<label class="gk"><input type="checkbox" class="chk" data-gs="${s}" data-gp="${esc(p.id)}" ${nG[s].has(p.id) ? 'checked' : ''}> Goalie</label>`}</li>`; }).join('')}${nSubs[s].map((p, i) => `<li><span style="width:22px"></span><span class="num">${esc(p.num)}</span><span>${esc(p.name)} ${p.sub ? '<span class="pill sub">League-approved sub</span>' : '<span class="pill">Added for this game</span>'}</span><label class="gk"><input type="checkbox" class="chk" data-gs="${s}" data-gp="${esc(p.id)}" ${nG[s].has(p.id) ? 'checked' : ''}> Goalie</label><button type="button" class="btn sm" data-rmsub="${s}" data-i="${i}">Remove</button></li>`).join('')}</ul>
     ${open ? addRow : `<div class="subbox"><label class="row" style="font-weight:500"><input type="checkbox" class="chk" data-subon="${s}" ${nSubOn[s] ? 'checked' : ''}> This team is using league-approved subs</label>${nSubOn[s] ? addRow : ''}</div>`}</div>`;
   }).join('');
 }
 $('#nRost').addEventListener('change', e => {
   const so = e.target.closest('[data-subon]'); if (so) { const s = so.dataset.subon; nSubOn[s] = so.checked; if (!so.checked) nSubs[s] = nSubs[s].filter(p => !p.sub); renderNewRosters(); return; }
+  const gk = e.target.closest('[data-gs]'); if (gk) { const s = gk.dataset.gs; gk.checked ? nG[s].add(gk.dataset.gp) : nG[s].delete(gk.dataset.gp); renderNewRosters(); return; }
   const c = e.target.closest('input[data-p]'); if (!c) return; const s = c.dataset.s; c.checked ? nScr[s].delete(c.dataset.p) : nScr[s].add(c.dataset.p); renderNewRosters();
 });
 $('#nRost').addEventListener('input', e => {
@@ -294,14 +299,16 @@ $('#nRost').addEventListener('input', e => {
 $('#nRost').addEventListener('click', e => {
   const a = e.target.closest('[data-addsub]');
   if (a) { const s = a.dataset.addsub, t = teamOf(G(), s) || { name: side(G(), s), roster: [] }, n = $(`[data-subn="${s}"]`).value.trim(), m = $(`[data-subm="${s}"]`).value.trim(); if (!m) { toast('Enter the player name.'); return; } nSubs[s].push({ id: 's' + uid(), num: n, name: m, ...(openTeam(t) ? { added: true } : { sub: true }) }); renderNewRosters(); return; }
-  const r = e.target.closest('[data-rmsub]'); if (r) { nSubs[r.dataset.rmsub].splice(+r.dataset.i, 1); renderNewRosters(); }
+  const r = e.target.closest('[data-rmsub]'); if (r) { const rm = nSubs[r.dataset.rmsub].splice(+r.dataset.i, 1)[0]; if (rm) nG[r.dataset.rmsub].delete(rm.id); renderNewRosters(); }
 });
 $('#newForm').addEventListener('submit', async e => {
   e.preventDefault(); const g = G(); if (!g) return;
   const msg = m => { $('#nMsg').textContent = m; };
   if (!$('#nRef1').value.trim()) return msg('Enter the referee’s name.');
   const bad = ['home', 'away'].find(s => nSubOn[s] && !nSubs[s].some(p => p.sub)); if (bad) return msg(`Add the ${bad === 'home' ? 'home' : 'visiting'} team’s subs, or untick the subs box.`);
-  const lineup = s => { const t = teamOf(g, s) || { roster: [] }; return [...(t.roster || []).filter(p => !nScr[s].has(p.id)).map(p => { const ov = nNum[s][p.id]; return ov !== undefined ? { ...p, num: ov, loaner: true, rosterNum: p.num || '' } : p; }), ...nSubs[s]].sort(byNum).map(p => ({ id: p.id, num: p.num || '', name: p.name, pos: p.pos || '', ...(p.sub ? { sub: true } : {}), ...(p.added ? { added: true } : {}), ...(p.loaner ? { loaner: true, rosterNum: p.rosterNum } : {}) })); };
+  const lineup = s => { const t = teamOf(g, s) || { roster: [] }; return [...(t.roster || []).filter(p => !nScr[s].has(p.id)).map(p => { const ov = nNum[s][p.id]; return ov !== undefined ? { ...p, num: ov, loaner: true, rosterNum: p.num || '' } : p; }), ...nSubs[s]].sort(byNum).map(p => ({ id: p.id, num: p.num || '', name: p.name, pos: p.pos || '', ...(p.sub ? { sub: true } : {}), ...(p.added ? { added: true } : {}), ...(p.loaner ? { loaner: true, rosterNum: p.rosterNum } : {}), ...(nG[s].has(p.id) ? { goalie: true } : {}) })); };
+  const noG = ['away', 'home'].filter(s => ![...nG[s]].some(id => !nScr[s].has(id)));
+  if (noG.length && !await confirmBox(`No goalie is marked for ${noG.map(s => side(g, s)).join(' or ')}. Start the game anyway?`, 'Start anyway')) return;
   const scratch = s => ((teamOf(g, s) || {}).roster || []).filter(p => nScr[s].has(p.id)).map(p => ({ id: p.id, num: p.num || '', name: p.name }));
   const sk2 = $('#nSk').value.trim(); try { localStorage.setItem('sk-name', sk2); } catch {}
   const payload = { refs: [$('#nRef1').value.trim(), $('#nRef2').value.trim()].filter(Boolean), scorekeeper: sk2, lineups: { home: lineup('home'), away: lineup('away') }, scratches: { home: scratch('home'), away: scratch('away') }, subs: { home: nSubs.home.filter(p => p.sub).length, away: nSubs.away.filter(p => p.sub).length } };
@@ -328,7 +335,7 @@ function refreshGame() {
   $('#gDone').classList.toggle('hide', !(g.status === 'final' && !isAdmin));
   $('#gStatus').innerHTML = g.status === 'final' ? '<span class="pill final">Final</span>' : '<span class="pill live">Live</span>';
   $('#gSb').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${s.home}</div></div></div>
-  <div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}${subCount(g) ? ' · <span class="pill sub">Subs used</span>' : ''}${isImported(g) ? ' · <span class="pill">Imported result</span>' : ''}</div>
+  <div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}${subCount(g) ? ' · <span class="pill sub">Subs used</span>' : ''}${isImported(g) ? ' · <span class="pill">Imported result</span>' : ''}${pubScore(g).capped ? ` · <span class="pill loan">Shown publicly as ${pubScore(g).away}–${pubScore(g).home} (${MAX_DIFF}-goal limit)</span>` : ''}</div>
   ${ed ? `<div class="pers" role="group" aria-label="Current period">${PERIODS.map(p => `<button data-per="${p}" aria-pressed="${g.period === p}">${PLBL[p]}</button>`).join('')}</div>` : ''}</div>`;
   $('#gAct').innerHTML = ed ? `<div class="acts">${['away', 'home'].map(t => `<div class="grp"><div class="lbl">${esc(side(g, t))}</div><button class="btn red" data-goal="${t}">+ Goal</button><button class="btn navy" data-pen="${t}">+ Penalty</button></div>`).join('')}</div>` : '';
   const imp = isImported(g), rowFor = t => { const c = PERIODS.map(p => imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length); return `<tr><td>${esc(side(g, t))}</td>${c.map(n => `<td class="n">${n}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`; };
@@ -339,7 +346,7 @@ function refreshGame() {
   $('#gLine').innerHTML = ['away', 'home'].map(t => {
     const st = {}; (g.lineups?.[t] || []).forEach(p => { st[p.id] = 0; }); (g.penalties || []).filter(x => x.team === t).forEach(x => { if (x.pid in st) st[x.pid] += pim(x); });
     const sc = g.scratches?.[t] || [];
-    return `<div class="card"><h3>${t === 'home' ? 'Home' : 'Visitor'}: ${esc(side(g, t))}</h3><div class="scroll"><table><thead><tr><th class="n">#</th><th>Player</th><th class="n">PIM</th></tr></thead><tbody>${(g.lineups?.[t] || []).map(p => `<tr><td class="n">${esc(p.num)}</td><td>${esc(p.name)}${p.pos ? ' <span class="muted small">' + esc(p.pos) + '</span>' : ''}${p.sub ? ' <span class="pill sub">Sub</span>' : ''}${p.added ? ' <span class="pill">Added</span>' : ''}${p.loaner ? ` <span class="pill loan">Loaner${p.rosterNum ? ', usually #' + esc(p.rosterNum) : ''}</span>` : ''}</td><td class="n">${st[p.id] || ''}</td></tr>`).join('')}</tbody></table></div>${sc.length ? `<p class="small" style="margin-bottom:0"><b style="color:var(--redink)">Scratched:</b> ${sc.map(p => esc(plabel(p))).join(', ')}</p>` : ''}</div>`;
+    return `<div class="card"><h3>${t === 'home' ? 'Home' : 'Visitor'}: ${esc(side(g, t))}</h3><div class="scroll"><table><thead><tr><th class="n">#</th><th>Player</th><th class="n">PIM</th></tr></thead><tbody>${(g.lineups?.[t] || []).map(p => `<tr><td class="n">${esc(p.num)}</td><td>${esc(p.name)}${p.pos ? ' <span class="muted small">' + esc(p.pos) + '</span>' : ''}${p.goalie ? ' <span class="pill final">Goalie</span>' : ''}${p.sub ? ' <span class="pill sub">Sub</span>' : ''}${p.added ? ' <span class="pill">Added</span>' : ''}${p.loaner ? ` <span class="pill loan">Loaner${p.rosterNum ? ', usually #' + esc(p.rosterNum) : ''}</span>` : ''}</td><td class="n">${st[p.id] || ''}</td></tr>`).join('')}</tbody></table></div>${sc.length ? `<p class="small" style="margin-bottom:0"><b style="color:var(--redink)">Scratched:</b> ${sc.map(p => esc(plabel(p))).join(', ')}</p>` : ''}</div>`;
   }).join('');
   buildSign(); updateSign();
 }
