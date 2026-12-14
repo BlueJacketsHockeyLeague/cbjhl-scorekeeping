@@ -333,6 +333,7 @@ function refreshGame() {
   const g = G(); if (!g) return;
   const s = score(g), ed = editable();
   $('#gDone').classList.toggle('hide', !(g.status === 'final' && !isAdmin));
+  $('#gReset').classList.toggle('hide', !(g.status === 'live' || (g.status === 'final' && isAdmin)));
   $('#gStatus').innerHTML = g.status === 'final' ? '<span class="pill final">Final</span>' : '<span class="pill live">Live</span>';
   $('#gSb').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${s.home}</div></div></div>
   <div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}${subCount(g) ? ' · <span class="pill sub">Subs used</span>' : ''}${isImported(g) ? ' · <span class="pill">Imported result</span>' : ''}${pubScore(g).capped ? ` · <span class="pill loan">Shown publicly as ${pubScore(g).away}–${pubScore(g).home} (${MAX_DIFF}-goal limit)</span>` : ''}</div>
@@ -437,6 +438,16 @@ $('#gFinal').onclick = async () => {
   if (isAdmin && games[g.id]) ok = await saveGame({ status: 'final', final: s, finalAt: Date.now() });
   else ok = await enqueue('g' + g.id, async () => { chk(await sb.rpc('sk_finalize', { p_code: sk.code })); sk.game.status = 'final'; sk.game.final = s; });
   if (ok) { toast('Game finalized.'); await loadBoard(); render(); }
+};
+$('#gReset').onclick = async () => {
+  const g = G(); if (!g) return; const fin = g.status === 'final';
+  if (fin && !isAdmin) return;
+  if (!await confirmBox(`Reset ${g.awayName} at ${g.homeName} on ${fmtDate(g.date)}? This erases the lineups, officials, goals, penalties and signatures and puts the game back to not started${fin ? ', removing it from the standings' : ''}. Use this only if the wrong game was started.`, 'Reset game')) return;
+  const clear = { refs: [], scorekeeper: '', lineups: {}, scratches: {}, subs: {}, goals: [], penalties: [], period: '1', startedAt: null, final: null, finalAt: null };
+  let ok;
+  if (isAdmin && games[g.id]) { ok = await enqueue('g' + g.id, async () => { const { id, code, status, ...data } = games[g.id]; ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt'].forEach(k => delete data[k]); Object.assign(data, { period: '1', goals: [], penalties: [] }); chk(await sb.from('games').update({ data, status: 'scheduled', updated_at: new Date().toISOString() }).eq('id', id)); chk(await sb.from('signatures').delete().eq('game_id', id)); games[id] = { ...data, id, code, status: 'scheduled' }; }); }
+  else ok = await enqueue('g' + g.id, async () => { chk(await sb.rpc('sk_reset', { p_code: sk.code })); ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt'].forEach(k => delete sk.game[k]); Object.assign(sk.game, { status: 'scheduled', period: '1', goals: [], penalties: [] }); sk.sigs = {}; });
+  if (ok) { sigs = {}; $('#gSign').dataset.for = ''; toast('Game reset. It is back to not started.'); await loadBoard(); lastKey = ''; render(); }
 };
 $('#gReopen').onclick = async () => {
   const g = G(); if (!g || !isAdmin) return;
