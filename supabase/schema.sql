@@ -34,6 +34,10 @@ create table if not exists public.signatures (
   updated_at timestamptz not null default now()
 );
 
+-- ---------- Table access for the app (row-level security below still limits it to admins) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
 -- ---------- Who is an admin ----------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$

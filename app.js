@@ -28,7 +28,7 @@ const gameLink = code => location.origin + location.pathname + '#code-' + code;
 
 /* ---------- state ---------- */
 const sb = (C.supabaseUrl && C.supabaseAnonKey && window.supabase) ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
-let isAdmin = false, adminUid = '';
+let isAdmin = false, adminUid = '', adminErr = '';
 let board = { config: {}, teams: [], games: [] };
 let cfg = { season: '', divisions: [], rinks: [] }, teams = {}, games = {};
 let sk = null; // { code, id, game, homeTeam, awayTeam, sigs }
@@ -109,7 +109,9 @@ async function loadAdmin() {
 async function checkAdmin(session) {
   isAdmin = false; adminUid = session?.user?.id || '';
   if (!adminUid) return;
-  try { isAdmin = !!chk(await sb.from('admins').select('user_id').eq('user_id', adminUid).maybeSingle()); } catch { isAdmin = false; }
+  adminErr = '';
+  try { isAdmin = !!chk(await sb.from('admins').select('user_id').eq('user_id', adminUid).maybeSingle()); if (!isAdmin) adminErr = 'This account is signed in but is not listed in the admins table.'; }
+  catch (e) { isAdmin = false; adminErr = 'Could not check admin access: ' + errText(e); }
   if (isAdmin) { try { await loadAdmin(); } catch (e) { toast('Could not load league data: ' + errText(e)); } }
 }
 
@@ -225,7 +227,7 @@ $('#signForm').addEventListener('submit', async e => {
   try {
     const d = chk(await sb.auth.signInWithPassword({ email: $('#siEmail').value.trim(), password: $('#siPass').value }));
     await checkAdmin(d.session);
-    if (!isAdmin) { await sb.auth.signOut(); m.textContent = 'This account is not a league admin.'; return; }
+    if (!isAdmin) { await sb.auth.signOut(); m.textContent = adminErr || 'This account is not a league admin.'; return; }
     $('#siPass').value = ''; location.hash = 'schedule'; render();
   } catch (err) { m.textContent = errText(err); } finally { $('#siGo').disabled = false; }
 });
