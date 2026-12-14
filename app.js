@@ -512,14 +512,14 @@ $('#gReset').onclick = async () => {
   if (!await confirmBox(`Reset ${g.awayName} at ${g.homeName} on ${fmtDate(g.date)}? This erases the lineups, officials, goals, penalties and signatures and puts the game back to not started${fin ? ', removing it from the standings' : ''}. Use this only if the wrong game was started.`, 'Reset game')) return;
   const clear = { refs: [], scorekeeper: '', lineups: {}, scratches: {}, subs: {}, goals: [], penalties: [], period: '1', startedAt: null, final: null, finalAt: null };
   let ok;
-  if (isAdmin && games[g.id]) { ok = await enqueue('g' + g.id, async () => { const { id, code, status, ...data } = games[g.id]; ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt', 'subReview'].forEach(k => delete data[k]); Object.assign(data, { period: '1', goals: [], penalties: [] }); chk(await sb.from('games').update({ data, status: 'scheduled', updated_at: new Date().toISOString() }).eq('id', id)); chk(await sb.from('signatures').delete().eq('game_id', id)); games[id] = { ...data, id, code, status: 'scheduled' }; }); }
+  if (isAdmin && games[g.id]) { ok = await enqueue('g' + g.id, async () => { const { id, code, status, ...data } = games[g.id]; ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt', 'subReview', 'penReview'].forEach(k => delete data[k]); Object.assign(data, { period: '1', goals: [], penalties: [] }); chk(await sb.from('games').update({ data, status: 'scheduled', updated_at: new Date().toISOString() }).eq('id', id)); chk(await sb.from('signatures').delete().eq('game_id', id)); games[id] = { ...data, id, code, status: 'scheduled' }; }); }
   else ok = await enqueue('g' + g.id, async () => { chk(await sb.rpc('sk_reset', { p_code: sk.code })); ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt'].forEach(k => delete sk.game[k]); Object.assign(sk.game, { status: 'scheduled', period: '1', goals: [], penalties: [] }); sk.sigs = {}; });
   if (ok) { sigs = {}; $('#gSign').dataset.for = ''; toast('Game reset. It is back to not started.'); await loadBoard(); lastKey = ''; render(); }
 };
 $('#gReopen').onclick = async () => {
   const g = G(); if (!g || !isAdmin) return;
   if (!await confirmBox('Reopen this game? It leaves the standings and the coaches and referee will need to sign again.', 'Reopen')) return;
-  if (await saveGame({ status: 'live', final: null, subReview: null })) { await enqueue('s' + g.id, async () => chk(await sb.from('signatures').delete().eq('game_id', g.id))); sigs = {}; $('#gSign').dataset.for = ''; await loadBoard(); render(); }
+  if (await saveGame({ status: 'live', final: null, subReview: null, penReview: null })) { await enqueue('s' + g.id, async () => chk(await sb.from('signatures').delete().eq('game_id', g.id))); sigs = {}; $('#gSign').dataset.for = ''; await loadBoard(); render(); }
 };
 $('#gDel').onclick = async () => {
   const g = G(); if (!g || !isAdmin) return;
@@ -532,23 +532,29 @@ function schRows() {
   const d = $('#schDiv').value, st = $('#schSt').value, fr = $('#schFrom').value, to = $('#schTo').value;
   return Object.values(games).filter(g => (!d || g.division === d || g.homeDiv === d || g.awayDiv === d) && (!st || g.status === st) && (!fr || g.date >= fr) && (!to || g.date <= to)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)));
 }
+const REVIEW_PENS = new Set(['Major', 'Match']);
+const bigPens = g => (g.penalties || []).filter(p => REVIEW_PENS.has(p.ptype));
+const needsSub = g => subCount(g) > 0, needsPen = g => bigPens(g).length > 0;
+const pendingReview = g => (needsSub(g) && !g.subReview?.status) || (needsPen(g) && !g.penReview?.status);
 function renderSubReview() {
-  const all = Object.values(games).filter(g => g.status === 'final' && subCount(g)).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
-  const pending = all.filter(g => !g.subReview?.status), showAll = $('#subAll').checked, list = showAll ? all : pending;
+  const all = Object.values(games).filter(g => g.status === 'final' && (needsSub(g) || needsPen(g))).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
+  const pending = all.filter(pendingReview), showAll = $('#subAll').checked, list = showAll ? all : pending;
   $('#subRev').classList.toggle('hide', !loaded.admin || !all.length);
-  $('#subRevH').textContent = pending.length ? `Subs to review (${pending.length})` : 'Subs to review';
+  $('#subRevH').textContent = pending.length ? `Games to review (${pending.length})` : 'Games to review';
   const sch = $('#nav a[href="#schedule"]'); if (sch) sch.textContent = pending.length ? `Schedule (${pending.length})` : 'Schedule';
-  const rv = g => { const r = g.subReview; if (!r?.status) return '<span class="pill">Not reviewed</span>'; return `<span class="pill ${r.status === 'approved' ? 'final' : 'sub'}">${r.status === 'approved' ? 'Approved' : 'Not approved'}</span><div class="small muted">${esc(r.by || '')} · ${esc(new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</div>`; };
-  $('#subRevOut').innerHTML = list.length ? `<table class="stack"><thead><tr><th>Date</th><th>Game</th><th>Score</th><th>Subs used</th><th>Review</th><th></th></tr></thead><tbody>${list.map(g => { const s = score(g); return `<tr><td>${esc(fmtDate(g.date))}</td><td><b>${esc(g.awayName)}</b> at <b>${esc(g.homeName)}</b><div class="small muted">${esc(g.division)}</div></td><td>${s.away}–${s.home}</td><td>${['away', 'home'].filter(t => subList(g, t).length).map(t => `<b>${esc(side(g, t))}:</b> ${subList(g, t).map(p => esc(plabel(p))).join(', ')}`).join('<br>')}</td><td>${rv(g)}</td><td><div class="row"><button class="btn sm navy" data-rev="approved" data-g="${esc(g.id)}">Approved</button><button class="btn sm" data-rev="not" data-g="${esc(g.id)}" style="color:var(--redink)">Not approved</button><button class="btn sm" data-sheet="${esc(g.id)}">Game sheet</button>${g.subReview?.status ? `<button class="btn sm" data-rev="" data-g="${esc(g.id)}">Undo</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table>` : '<p class="muted" style="margin:0">All games with subs have been reviewed.</p>';
+  const who = r => `<div class="small muted">${esc(r.by || '')} · ${esc(new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</div>`;
+  const subCell = g => { if (!needsSub(g)) return ''; const r = g.subReview; return `<div style="margin-bottom:8px"><b>Subs</b> ${['away', 'home'].filter(t => subList(g, t).length).map(t => `<div class="small"><b>${esc(side(g, t))}:</b> ${subList(g, t).map(p => esc(plabel(p))).join(', ')}</div>`).join('')}<div class="row" style="margin-top:4px">${r?.status ? `<span class="pill ${r.status === 'approved' ? 'final' : 'sub'}">${r.status === 'approved' ? 'Approved' : 'Not approved'}</span>${who(r)}<button class="btn sm" data-rev="" data-k="subReview" data-g="${esc(g.id)}">Undo</button>` : `<button class="btn sm navy" data-rev="approved" data-k="subReview" data-g="${esc(g.id)}">Approved</button><button class="btn sm" data-rev="not" data-k="subReview" data-g="${esc(g.id)}" style="color:var(--redink)">Not approved</button>`}</div></div>`; };
+  const penCell = g => { if (!needsPen(g)) return ''; const r = g.penReview; return `<div><b class="hot">Major / match penalties</b>${bigPens(g).sort(evSort).map(p => `<div class="small"><b>${esc(side(g, p.team))}:</b> ${esc(plabel(p))}, ${esc(p.infraction)}, ${esc(p.ptype)} (${esc(PLBL[p.period] || p.period)} ${esc(p.clock)})</div>`).join('')}<div class="row" style="margin-top:4px">${r?.status ? `<span class="pill final">Reviewed</span>${who(r)}<button class="btn sm" data-rev="" data-k="penReview" data-g="${esc(g.id)}">Undo</button>` : `<button class="btn sm navy" data-rev="reviewed" data-k="penReview" data-g="${esc(g.id)}">Mark reviewed</button>`}</div></div>`; };
+  $('#subRevOut').innerHTML = list.length ? `<table class="stack"><thead><tr><th>Date</th><th>Game</th><th>Score</th><th>To review</th><th></th></tr></thead><tbody>${list.map(g => { const s = score(g); return `<tr><td>${esc(fmtDate(g.date))}</td><td><b>${esc(g.awayName)}</b> at <b>${esc(g.homeName)}</b><div class="small muted">${esc(g.division)}</div></td><td>${s.away}–${s.home}</td><td>${subCell(g)}${penCell(g)}</td><td><button class="btn sm" data-sheet="${esc(g.id)}">Game sheet</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="muted" style="margin:0">Everything has been reviewed.</p>';
 }
 $('#subAll').onchange = renderSubReview;
 $('#subRevOut').addEventListener('click', async e => {
   const sh = e.target.closest('[data-sheet]'); if (sh) { const g = games[sh.dataset.sheet]; let sg = {}; try { sg = chk(await sb.from('signatures').select('data').eq('game_id', g.id).maybeSingle())?.data || {}; } catch {} printSheet(g, sg); return; }
   const b = e.target.closest('[data-rev]'); if (!b) return; const g = games[b.dataset.g]; if (!g) return;
-  const st = b.dataset.rev;
+  const st = b.dataset.rev, key = b.dataset.k;
   if (st === 'not' && !await confirmBox(`Mark the subs in ${g.awayName} at ${g.homeName} (${fmtDate(g.date)}) as not approved? This records the review only; apply any forfeit separately.`, 'Not approved')) return;
   let by = ''; try { by = (await sb.auth.getUser()).data.user?.email || ''; } catch {}
-  const { id, code, status, ...data } = g; if (st) data.subReview = { status: st, by, at: Date.now() }; else delete data.subReview;
+  const { id, code, status, ...data } = g; if (st) data[key] = { status: st, by, at: Date.now() }; else delete data[key];
   if (await enqueue('g' + id, async () => chk(await sb.from('games').update({ data, updated_at: new Date().toISOString() }).eq('id', id)))) { games[id] = { ...data, id, code, status }; renderSubReview(); }
 });
 function renderSchedule() {
@@ -706,7 +712,11 @@ function reportRows() {
       shutouts: sc.filter(s => (s.home === 0) !== (s.away === 0)).length, pct: m, pctHi: pcts.length ? Math.max(...pcts) : null, pctLo: pcts.length ? Math.min(...pcts) : null, pctSd: sd,
       pim: avg(pims), pens: avg(pens), majors: detail.reduce((a, g) => a + (g.penalties || []).filter(p => SERIOUS.has(p.ptype)).length, 0), detailGames: detail.length, subs: list.filter(g => subCount(g)).length };
   };
-  const rows = allDivs().map(d => calc(d, gs.filter(g => g.division === d), teamsIn(d).map(t => t.id))).filter(r => r.gp);
+  const divRows = allDivs().map(d => calc(d, gs.filter(g => g.division === d), teamsIn(d).map(t => t.id))).filter(r => r.gp);
+  const ages = [...new Set(divRows.map(r => ageOf(r.label)))].filter(Boolean).sort((a, b) => a - b);
+  const rows = [];
+  ages.forEach(a => { const ds = divRows.filter(r => ageOf(r.label) === a); rows.push(...ds); const tot = calc(`${a}U total`, gs.filter(g => ageOf(g.division) === a), Object.values(teams).filter(t => ageOf(t.division) === a).map(t => t.id)); tot.age = true; rows.push(tot); });
+  rows.push(...divRows.filter(r => !ageOf(r.label)));
   return { rows, all: calc('All divisions', gs, Object.keys(teams)) };
 }
 const REP_COLS = [['gp', 'Games', v => v], ['win', 'Avg winning score', f1], ['lose', 'Avg losing score', f1], ['goals', 'Avg total goals', f1], ['diff', 'Avg goal differential', f1], ['oneGoal', 'One-goal games', fper], ['ties', 'Ties', fper], ['over', 'Over 6-goal limit', v => v], ['shutouts', 'Shutouts', v => v], ['homeWin', 'Home win %', fper], ['pct', 'Avg point %', fpct], ['pctHi', 'Point % high', fpct], ['pctLo', 'Point % low', fpct], ['pctSd', 'Point % spread', fpct], ['pim', 'PIM per game', f1], ['pens', 'Penalties per game', f1], ['majors', 'Majors and misconducts', v => v], ['subs', 'Games with subs', v => v]];
@@ -715,8 +725,8 @@ function renderReports() {
   const { rows, all } = reportRows();
   $('#rKpi').innerHTML = all.gp ? `<div><b>${all.gp}</b><span class="muted small">final games</span></div><div><b>${f1(all.win)}–${f1(all.lose)}</b><span class="muted small">avg winning–losing score</span></div><div><b>${f1(all.diff)}</b><span class="muted small">avg goal differential</span></div><div><b class="${all.over ? 'hot' : ''}">${all.over}</b><span class="muted small">games over the 6-goal limit</span></div><div><b>${f1(all.pim)}</b><span class="muted small">penalty minutes per game</span></div>` : '';
   if (!rows.length) { $('#rOut').innerHTML = '<div class="empty">No finalized games in this date range.</div>'; return; }
-  const maxDiff = Math.max(...rows.map(r => r.diff || 0));
-  $('#rOut').innerHTML = `<div class="card scroll"><table class="rep"><thead><tr><th>Division</th>${REP_COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rows, all].map((r, i) => `<tr${i === rows.length ? ' class="tot"' : ''}><td><b>${esc(r.label)}</b></td>${REP_COLS.map(([k, , f]) => `<td class="n${k === 'over' && r.over ? ' hot' : ''}${k === 'diff' && rows.length > 1 && r.diff === maxDiff && i < rows.length ? ' hot' : ''}">${esc(f(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  const maxDiff = Math.max(...rows.filter(r => !r.age).map(r => r.diff || 0));
+  $('#rOut').innerHTML = `<div class="card scroll"><table class="rep"><thead><tr><th>Division</th>${REP_COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rows, all].map((r, i) => `<tr${i === rows.length ? ' class="tot"' : r.age ? ' class="age"' : ''}><td><b>${esc(r.label)}</b></td>${REP_COLS.map(([k, , f]) => `<td class="n${k === 'over' && r.over ? ' hot' : ''}${k === 'diff' && rows.length > 1 && !r.age && r.diff === maxDiff && i < rows.length ? ' hot' : ''}">${esc(f(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <p class="small muted">Red marks the division with the widest average margin and any games over the 6-goal limit. Penalty columns cover ${all.detailGames} of ${all.gp} games (those scored in the app).</p>`;
 }
 ['#rFrom', '#rTo', '#rEx'].forEach(s => $(s).addEventListener('change', renderReports));

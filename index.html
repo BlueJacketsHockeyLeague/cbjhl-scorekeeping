@@ -105,7 +105,7 @@ main{padding-block:24px 64px}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 .kpis{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0 16px}
 .kpis div b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
-.rep th{white-space:nowrap;vertical-align:bottom}.rep td:first-child,.rep th:first-child{position:sticky;left:0;background:var(--panel);white-space:nowrap}.rep tr.tot td{border-top:2px solid var(--navy);font-weight:700}
+.rep th{white-space:nowrap;vertical-align:bottom}.rep td:first-child,.rep th:first-child{position:sticky;left:0;background:var(--panel);white-space:nowrap}.rep tr.tot td{border-top:2px solid var(--navy);font-weight:700}.rep tr.age td{background:var(--ice);font-weight:700}.rep tr.age td:first-child{background:var(--ice)}
 .tcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
 .tcard{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .tcard b{display:block}
@@ -308,8 +308,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 
 <section id="v-schedule" class="hide">
   <div id="subRev" class="card hide" style="margin-bottom:24px;border-color:var(--red)">
-    <div class="vhead" style="margin-bottom:8px"><h2 style="margin:0" id="subRevH">Subs to review</h2><label class="row" style="font-weight:500"><input type="checkbox" id="subAll" class="chk"> Show reviewed games too</label></div>
-    <p class="small muted" style="margin-top:0">Finalized games that used subs. Check each sub against the league's approvals, then mark the game. Unapproved subs mean an automatic forfeit under league rules; the forfeit itself is applied by an admin.</p>
+    <div class="vhead" style="margin-bottom:8px"><h2 style="margin:0" id="subRevH">Games to review</h2><label class="row" style="font-weight:500"><input type="checkbox" id="subAll" class="chk"> Show reviewed games too</label></div>
+    <p class="small muted" style="margin-top:0">Finalized games that used subs or had a major or match penalty. Check each sub against the league's approvals (unapproved subs mean an automatic forfeit, which an admin applies separately), and follow up on each major or match penalty, then mark it.</p>
     <div id="subRevOut" class="scroll"></div>
   </div>
   <div class="vhead"><h2 style="margin:0">Schedule and game codes</h2>
@@ -400,8 +400,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141737"></script>
+<script src="config.js?v=202612141742"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141737"></script>
+<script src="app.js?v=202612141742"></script>
 </body>
 </html>
