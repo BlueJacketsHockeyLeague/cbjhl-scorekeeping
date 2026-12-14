@@ -25,8 +25,8 @@ The site is plain HTML and JavaScript hosted on GitHub Pages. Data and logins li
 4. Turn off public sign-ups so that nobody else can create an account: **Authentication → Sign In / Providers → Email**, then switch off **Allow new users to sign up**. (Admins can still be added from the dashboard as above.)
 
 ### 3. Connect the site to Supabase
-1. In Supabase, open **Project Settings → API**. Copy the **Project URL** and the **anon public** key.
-2. In this repository, edit `config.js` and paste both in. The anon key is meant to be public. **Never** paste the `service_role` key.
+1. In Supabase, click **Connect** at the top of the project, or open **Project Settings → Data API** for the Project URL and **Project Settings → API Keys** for the key. Copy the **Project URL** and the **publishable key** (`sb_publishable_…`).
+2. In this repository, edit `config.js` and paste both in. The publishable key is meant to be public. **Never** paste a secret key (`sb_secret_…`) or the `service_role` key.
 
 ### 4. Publish with GitHub Pages
 1. In the repository on GitHub, go to **Settings → Pages**.
