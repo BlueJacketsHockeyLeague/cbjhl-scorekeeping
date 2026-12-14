@@ -206,20 +206,32 @@ function renderPublic() {
 /* ---------- standings ---------- */
 function standings(div) {
   const rows = {}; teamsIn(div).forEach(t => { rows[t.id] = { id: t.id, name: t.name, gp: 0, w: 0, l: 0, t: 0, pts: 0, gf: 0, ga: 0, pim: 0 }; });
+  const played = [];
   gameList().forEach(g => {
-    if (g.status !== 'final' || g.counts === false) return; const s = score(g);
+    if (g.status !== 'final' || g.counts === false) return; const s = score(g); played.push({ h: g.homeId, a: g.awayId, s });
     [['home', 'away'], ['away', 'home']].forEach(([me, op]) => { const r = rows[g[me + 'Id']]; if (!r) return; r.gp++; r.gf += s[me]; r.ga += s[op]; if (s[me] > s[op]) { r.w++; r.pts += 2; } else if (s[me] < s[op]) r.l++; else { r.t++; r.pts++; } r.pim += pimOf(g, me); });
   });
-  return Object.values(rows).sort((a, b) => b.pts - a.pts || b.w - a.w || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.name.localeCompare(b.name));
+  const list = Object.values(rows);
+  list.forEach(r => { r.pct = r.gp ? r.pts / (2 * r.gp) : 0; });
+  // Head to head: points earned only in games among the teams tied on points.
+  const h2h = {};
+  const groups = {}; list.forEach(r => { (groups[r.pts] = groups[r.pts] || []).push(r.id); });
+  Object.values(groups).forEach(ids => {
+    if (ids.length < 2) return; const set = new Set(ids);
+    ids.forEach(id => { h2h[id] = 0; });
+    played.forEach(({ h, a, s }) => { if (!set.has(h) || !set.has(a)) return; if (s.home > s.away) h2h[h] += 2; else if (s.home < s.away) h2h[a] += 2; else { h2h[h]++; h2h[a]++; } });
+  });
+  return list.sort((a, b) => b.pts - a.pts || (h2h[b.id] || 0) - (h2h[a.id] || 0) || b.pct - a.pct || a.ga - b.ga || b.w - a.w || a.name.localeCompare(b.name));
 }
+const pctTxt = r => r.gp ? r.pct.toFixed(3).replace(/^0/, '') : '–';
 function renderStandings() {
   const sel = $('#sDiv'); fillDivSelect(sel); if (!sel.value && sel.options.length) sel.value = sel.options[0].value;
   if (!sel.value) { $('#sOut').innerHTML = `<div class="empty">${loaded.board || loaded.admin ? 'No divisions yet.' : 'Loading…'}</div>`; return; }
   const rows = standings(sel.value);
-  $('#sOut').innerHTML = rows.length ? `<div class="card scroll"><table><thead><tr><th>#</th><th>Team</th><th class="n">GP</th><th class="n">W</th><th class="n">L</th><th class="n">T</th><th class="n">PTS</th><th class="n">GF</th><th class="n">GA</th><th class="n">DIFF</th><th class="n">PIM</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.name)}</b></td><td class="n">${r.gp}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.t}</td><td class="n"><b>${r.pts}</b></td><td class="n">${r.gf}</td><td class="n">${r.ga}</td><td class="n">${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="n">${r.pim}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No teams in this division yet.</div>';
+  $('#sOut').innerHTML = rows.length ? `<div class="card scroll"><table><thead><tr><th>#</th><th>Team</th><th class="n">GP</th><th class="n">W</th><th class="n">L</th><th class="n">T</th><th class="n">PTS</th><th class="n">PCT</th><th class="n">GF</th><th class="n">GA</th><th class="n">DIFF</th><th class="n">PIM</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.name)}</b></td><td class="n">${r.gp}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.t}</td><td class="n"><b>${r.pts}</b></td><td class="n">${pctTxt(r)}</td><td class="n">${r.gf}</td><td class="n">${r.ga}</td><td class="n">${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="n">${r.pim}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No teams in this division yet.</div>';
 }
 $('#sDiv').onchange = renderStandings;
-$('#sCsv').onclick = () => { const d = $('#sDiv').value; if (!d) return; download(`Standings ${d}.csv`, toCsv([['Rank', 'Team', 'GP', 'W', 'L', 'T', 'PTS', 'GF', 'GA', 'DIFF', 'PIM'], ...standings(d).map((r, i) => [i + 1, r.name, r.gp, r.w, r.l, r.t, r.pts, r.gf, r.ga, r.gf - r.ga, r.pim])])); };
+$('#sCsv').onclick = () => { const d = $('#sDiv').value; if (!d) return; download(`Standings ${d}.csv`, toCsv([['Rank', 'Team', 'GP', 'W', 'L', 'T', 'PTS', 'PCT', 'GF', 'GA', 'DIFF', 'PIM'], ...standings(d).map((r, i) => [i + 1, r.name, r.gp, r.w, r.l, r.t, r.pts, pctTxt(r), r.gf, r.ga, r.gf - r.ga, r.pim])])); };
 
 /* ---------- sign in ---------- */
 $('#signForm').addEventListener('submit', async e => {
