@@ -193,17 +193,29 @@ function renderScores() {
   const live = all.filter(g => g.status === 'live').sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
   $('#liveList').innerHTML = !ld ? '<div class="empty">Loading games…</div>' : live.length ? `<div class="gcards">${live.map(gcard).join('')}</div>` : '<div class="empty">No games in progress.</div>';
   const t = today();
-  const up = all.filter(g => g.status === 'scheduled' && (g.date || '') >= t).sort((a, b) => gameDate(a).localeCompare(gameDate(b))).slice(0, 24);
-  $('#upList').innerHTML = up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? 'No upcoming games posted.' : 'Loading…'}</div>`;
-  fillDivSelect($('#gDivF'), 'All divisions');
-  const d = $('#gDivF').value;
-  const fin = all.filter(g => g.status === 'final' && (!d || g.division === d || g.homeDiv === d || g.awayDiv === d)).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
-  $('#finList').innerHTML = fin.length ? `<div class="gcards">${fin.map(gcard).join('')}</div>` : `<div class="empty">${ld ? 'No completed games yet.' : 'Loading…'}</div>`;
+  const dsel = $('#gDivF'), tsel = $('#gTeamF');
+  if (!dsel.options.length) { try { const f = JSON.parse(localStorage.getItem('score-filter') || '{}'); dsel.dataset.want = f.d || ''; tsel.dataset.want = f.t || ''; } catch {} }
+  fillDivSelect(dsel, 'All divisions'); if (dsel.dataset.want && [...dsel.options].some(o => o.value === dsel.dataset.want)) { dsel.value = dsel.dataset.want; dsel.dataset.want = ''; }
+  const d = dsel.value, tv = tsel.value || tsel.dataset.want || '';
+  tsel.innerHTML = opt('', 'All teams') + teamsIn(d).map(x => opt(x.id, d ? x.name : x.name + ' (' + x.division + ')')).join('');
+  if ([...tsel.options].some(o => o.value === tv)) { tsel.value = tv; if (tsel.dataset.want && tv === tsel.dataset.want) tsel.dataset.want = ''; }
+  const tm = tsel.value, tname = tm ? (teamList().find(x => x.id === tm) || {}).name : '';
+  const match = g => (!d || g.division === d || g.homeDiv === d || g.awayDiv === d) && (!tm || g.homeId === tm || g.awayId === tm);
+  const filt = !!(d || tm), label = tname || d;
+  $('#gClrF').classList.toggle('hide', !filt);
+  $('#upH').textContent = filt ? `Upcoming: ${label}` : 'Upcoming'; $('#finH').textContent = filt ? `Completed games: ${label}` : 'Completed games';
+  const up = all.filter(g => g.status === 'scheduled' && (g.date || '') >= t && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b))).slice(0, filt ? 60 : 24);
+  $('#upList').innerHTML = up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? 'No upcoming games for this selection.' : 'No upcoming games posted.') : 'Loading…'}</div>`;
+  const fin = all.filter(g => g.status === 'final' && match(g)).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
+  $('#finList').innerHTML = fin.length ? `<div class="gcards">${fin.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? 'No completed games for this selection.' : 'No completed games yet.') : 'Loading…'}</div>`;
   const mg = $('#myGame');
   if (sk && !isAdmin) { const g = sk.game; mg.classList.remove('hide'); mg.innerHTML = `<div class="card row" style="justify-content:space-between"><div><b>Your game:</b> ${esc(g.awayName)} at ${esc(g.homeName)} · ${esc(fmtDate(g.date))} · ${esc(g.status === 'final' ? 'Final' : g.status === 'live' ? 'In progress' : 'Not started')}</div><div class="row"><a class="btn red" href="#game-${esc(g.id)}">${g.status === 'final' ? 'View sheet' : 'Continue'}</a><button class="btn" id="skForget" type="button">Close this game</button></div></div>`; $('#skForget').onclick = forgetCode; }
   else mg.classList.add('hide');
 }
-$('#gDivF').onchange = renderScores;
+const saveScoreFilter = () => { try { localStorage.setItem('score-filter', JSON.stringify({ d: $('#gDivF').value, t: $('#gTeamF').value })); } catch {} };
+$('#gDivF').onchange = () => { $('#gTeamF').value = ''; $('#gTeamF').dataset.want = ''; renderScores(); saveScoreFilter(); };
+$('#gTeamF').onchange = () => { renderScores(); saveScoreFilter(); };
+$('#gClrF').onclick = () => { $('#gDivF').value = ''; $('#gTeamF').value = ''; $('#gTeamF').dataset.want = ''; renderScores(); saveScoreFilter(); };
 
 function renderPublic() {
   const g = (board.games || []).find(x => x.id === arg) || (isAdmin ? games[arg] : null);

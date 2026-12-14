@@ -139,10 +139,14 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <div><h3>Live now</h3><div id="liveList"></div></div>
   </div>
   <div id="myGame" class="hide" style="margin-bottom:24px"></div>
-  <h2>Upcoming</h2>
+  <div class="card flt" style="align-items:end">
+    <div><label for="gDivF">Division</label><select id="gDivF"></select></div>
+    <div><label for="gTeamF">Team</label><select id="gTeamF"></select></div>
+    <div><button class="btn" type="button" id="gClrF">Show all games</button></div>
+  </div>
+  <h2 id="upH">Upcoming</h2>
   <div id="upList" style="margin-bottom:28px"></div>
-  <div class="vhead"><h2 style="margin:0">Completed games</h2>
-    <div style="width:min(100%,260px)"><label for="gDivF">Division</label><select id="gDivF"></select></div></div>
+  <h2 id="finH">Completed games</h2>
   <div id="finList"></div>
 </section>
 
@@ -274,8 +278,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <footer><img src="img/logo-full.png" alt="Blue Jackets Hockey League, presented by Tim Hortons" width="150" height="186"><div>Blue Jackets Hockey League</div></footer>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141350"></script>
+<script src="config.js?v=202612141353"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141350"></script>
+<script src="app.js?v=202612141353"></script>
 </body>
 </html>
