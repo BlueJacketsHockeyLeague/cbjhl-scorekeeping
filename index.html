@@ -258,6 +258,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 </section>
 
 <section id="v-schedule" class="hide">
+  <div id="subRev" class="card hide" style="margin-bottom:24px;border-color:var(--red)">
+    <div class="vhead" style="margin-bottom:8px"><h2 style="margin:0" id="subRevH">Subs to review</h2><label class="row" style="font-weight:500"><input type="checkbox" id="subAll" class="chk"> Show reviewed games too</label></div>
+    <p class="small muted" style="margin-top:0">Finalized games that used subs. Check each sub against the league's approvals, then mark the game. Unapproved subs mean an automatic forfeit under league rules; the forfeit itself is applied by an admin.</p>
+    <div id="subRevOut" class="scroll"></div>
+  </div>
   <div class="vhead"><h2 style="margin:0">Schedule and game codes</h2>
     <div class="row"><button class="btn" id="schCsv">Export codes CSV</button><button class="btn red" id="schNew">Schedule a game</button></div></div>
   <p class="muted small" style="margin-top:0">Each game gets its own code. Put the code, or the game link, in the calendar event; the scorekeeper enters it on the Scores page.</p>
@@ -327,8 +332,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141500"></script>
+<script src="config.js?v=202612141505"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141500"></script>
+<script src="app.js?v=202612141505"></script>
 </body>
 </html>
