@@ -62,7 +62,7 @@ function modal(title, body, ok, okLabel = 'Save', onCancel = null) {
   $('#mT').textContent = title; $('#mB').innerHTML = body; $('#mOk').textContent = okLabel; mOk = ok; mCancel = onCancel;
   $('#ovl').classList.remove('hide'); setTimeout(() => { const f = $('#mB').querySelector('input,select'); f && f.focus(); }, 30);
 }
-function closeModal(cancelled) { $('#ovl').classList.add('hide'); const c = mCancel; mOk = null; mCancel = null; if (cancelled && c) c(); }
+function closeModal(cancelled) { $('#ovl').classList.add('hide'); $('#mX').textContent = 'Cancel'; const c = mCancel; mOk = null; mCancel = null; if (cancelled && c) c(); }
 $('#mX').onclick = () => closeModal(true);
 $('#ovl').addEventListener('click', e => { if (e.target.id === 'ovl') closeModal(true); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ovl').classList.contains('hide')) closeModal(true); });
@@ -142,7 +142,15 @@ async function openCode(code, quiet) {
   sk = { code: r.code, id: r.id, game: { ...r.game, id: r.id, code: r.code, status: r.status },
     homeTeam: r.homeTeam ? normTeam(r.game.homeId, r.homeTeam) : null, awayTeam: r.awayTeam ? normTeam(r.game.awayId, r.awayTeam) : null, sigs: r.signatures || {} };
   try { localStorage.setItem('sk-code', r.code); } catch {}
-  if (!quiet) location.hash = 'game-' + r.id;
+  if (!quiet) { location.hash = 'game-' + r.id; if (!isAdmin) offerHelp(); }
+}
+function offerHelp() {
+  let skip = false; try { skip = localStorage.getItem('help-skip') === '1'; } catch {}
+  if (skip) return;
+  modal('Scoring this game?', `<p style="margin:0">Would you like to review the step-by-step instructions first? It takes about two minutes, and you can come back to your game at any time.</p><label class="row" style="font-weight:500"><input type="checkbox" class="chk" id="helpSkip"> Don't ask me again on this device</label>`,
+    () => { saveSkip(); location.hash = 'help'; }, 'View instructions', saveSkip);
+  $('#mX').textContent = 'Not now';
+  function saveSkip() { try { if ($('#helpSkip')?.checked) localStorage.setItem('help-skip', '1'); } catch {} }
 }
 function forgetCode() { sk = null; try { localStorage.removeItem('sk-code'); } catch {} render(); }
 $('#codeForm').addEventListener('submit', async e => {
@@ -160,7 +168,7 @@ function route() {
   if (h.startsWith('code-')) { const c = h.slice(5); history.replaceState(null, '', '#scores'); view = 'scores'; render(); if (sb) openCode(c).catch(e => { $('#codeMsg').textContent = errText(e); }); return; }
   let v = h, a = '';
   if (h.startsWith('game-')) { v = 'game'; a = h.slice(5); }
-  if (!['scores', 'standings', 'signin', 'game', ...ADMIN_VIEWS].includes(v)) v = 'scores';
+  if (!['scores', 'standings', 'signin', 'game', 'help', ...ADMIN_VIEWS].includes(v)) v = 'scores';
   view = v; arg = a; render();
 }
 const G = () => (isAdmin && games[arg]) ? games[arg] : (sk && sk.id === arg) ? sk.game : null;
@@ -180,6 +188,7 @@ function render() {
   const key = sec + '|' + arg, enter = key !== lastKey; lastKey = key;
   if (sec === 'scores') renderScores();
   if (sec === 'standings') renderStandings();
+  if (sec === 'help') { const hb = $('#helpBack'); hb.classList.toggle('hide', !sk); if (sk) { hb.setAttribute('href', '#game-' + sk.id); hb.textContent = 'Back to my game'; } }
   if (sec === 'public') renderPublic();
   if (sec === 'lineup') { if (enter) buildLineup(); renderNewRosters(); }
   if (sec === 'game') { if (enter) enterGame(); refreshGame(); }
@@ -494,6 +503,7 @@ async function printSheet(g, sg) {
   window.print();
 }
 const sheetBtn = () => { const g = G(); if (g) printSheet(g, sigs); };
+$('#helpPrint').onclick = () => { document.body.classList.add('helpprint'); const off = () => { document.body.classList.remove('helpprint'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); setTimeout(off, 60000); window.print(); };
 $('#gSheet').onclick = sheetBtn; $('#gSheet2').onclick = sheetBtn;
 $('#gReset').onclick = async () => {
   const g = G(); if (!g) return; const fin = g.status === 'final';

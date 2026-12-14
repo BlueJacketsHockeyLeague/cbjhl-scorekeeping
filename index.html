@@ -37,6 +37,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 .empty{padding:28px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
 .hot{color:var(--redink);font-weight:700}
 code{background:var(--ice);padding:1px 5px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
+.steps{margin:0;padding-left:0;list-style:none;counter-reset:st;display:grid;gap:12px;max-width:860px}
+.steps>li{counter-increment:st;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px 14px 64px;position:relative}
+.steps>li::before{content:counter(st);position:absolute;left:16px;top:14px;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font:700 18px "Barlow Condensed",sans-serif}
+.steps p,.steps ul{margin:6px 0 0}.steps li li{margin-bottom:4px}
+@media print{body.helpprint>*:not(main){display:none!important}body.helpprint main>section:not(#v-help){display:none!important}body.helpprint #v-help .vhead .row{display:none!important}}
 .chk{width:22px!important;height:22px;min-height:0!important;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
@@ -115,8 +120,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 @media print{
   @page{size:letter;margin:.35in}
   body{background:#fff!important;color:#0b1f3a!important}
-  body>*:not(#printSheet){display:none!important}
-  #printSheet{display:block}
+  body:not(.helpprint)>*:not(#printSheet){display:none!important}
+  body:not(.helpprint) #printSheet{display:block}
+  body.helpprint #printSheet{display:none!important}
 }
 .gs{font:9.5pt/1.3 Inter,Arial,sans-serif;color:#0b1f3a;-webkit-print-color-adjust:exact;print-color-adjust:exact;width:7.8in;margin:0 auto}
 .gs *{box-sizing:border-box}
@@ -182,7 +188,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <div class="hero">
     <form class="codebox" id="codeForm">
       <div><h2 style="margin-bottom:6px">Scorekeeper</h2><p>Enter the game code from your calendar event to open that game's sheet.</p></div>
-      <div><label for="codeIn" style="color:#fff">Game code</label><div class="row"><input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game Code" style="flex:1 1 180px"><button class="btn red" type="submit">Open game</button></div><p id="codeMsg" class="small" style="margin-top:6px"></p></div>
+      <div><label for="codeIn" style="color:#fff">Game code</label><div class="row"><input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game Code" style="flex:1 1 180px"><button class="btn red" type="submit">Open game</button></div><p id="codeMsg" class="small" style="margin-top:6px"></p><p class="small" style="margin:6px 0 0"><a href="#help" style="color:#fff">How to score a game</a></p></div>
     </form>
     <div><h3>Live now</h3><div id="liveList"></div></div>
   </div>
@@ -205,6 +211,48 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <div id="sOut"></div>
 </section>
 
+<section id="v-help" class="hide">
+  <div class="vhead"><h2 style="margin:0">How to score a game</h2><div class="row"><a class="btn red hide" id="helpBack" href="#scores">Back to my game</a><button class="btn" type="button" id="helpPrint">Print these instructions</button></div></div>
+  <p class="muted" style="margin-top:0">The home team provides the scorekeeper. You need a phone, tablet or laptop with internet, and the game code from the calendar event.</p>
+  <ol class="steps">
+    <li><h3>Open your game</h3>
+      <p>Go to the Scores page and enter the <b>game code</b> from the calendar event (for example <code>NAEA-1215-10</code>), then tap <b>Open game</b>. Capitals and dashes don't matter. You can also open the scoresheet link in the event.</p>
+      <p>Check the teams, date, time and rink at the top. If it's the wrong game, don't start it: go back and check the code.</p></li>
+    <li><h3>Set the lineups before puck drop</h3>
+      <ul>
+        <li>Enter the <b>referee</b> (and second referee or linesman) and <b>your name</b>.</li>
+        <li><b>Scratches:</b> untick any player who isn't playing.</li>
+        <li><b>Loaner jerseys:</b> if a player is wearing a different number tonight, change the number in their box. It only changes for this game.</li>
+        <li><b>Goalies:</b> tick <b>Goalie</b> for each team's goalie.</li>
+        <li><b>Subs:</b> only league-approved subs may play. Tick <b>This team is using league-approved subs</b>, then add each sub's number and name. Games with subs are flagged for the league to check, and unapproved subs mean an automatic forfeit.</li>
+        <li><b>CIHC:</b> CIHC has no roster in the app, so add their players with <b>Add player</b>.</li>
+      </ul>
+      <p>Tap <b>Start game</b>.</p></li>
+    <li><h3>Score the game</h3>
+      <ul>
+        <li>Tap <b>1st</b>, <b>2nd</b> or <b>3rd</b> on the scoreboard to set the current period. There is no overtime.</li>
+        <li><b>Goals:</b> tap <b>+ Goal</b> for the team that scored and enter the <b>time left on the clock</b> (type <code>5:43</code> or just <code>543</code>). Scorers and assists aren't tracked.</li>
+        <li><b>Penalties:</b> tap <b>+ Penalty</b> for the team, then choose the player (or <b>Bench</b> for a team penalty), the infraction and the penalty type, and enter the time left. Minutes are set for you by age group: 10U minor 1, major 3; 12U minor 1.5, major 4; 14U minor 1.5, major 5.</li>
+        <li>Nobody serves another player's penalty: the team plays shorthanded until it ends.</li>
+        <li><b>Mistakes:</b> use <b>Edit</b> or <b>✕</b> on any line in the game log.</li>
+      </ul></li>
+    <li><h3>Scoreboard rule</h3>
+      <p>In a lopsided game, keep the rink scoreboard to no more than a <b>6-goal difference</b>. Keep entering every goal in the app: the game sheet records the full score, and the public scores and standings show it capped at 6.</p></li>
+    <li><h3>Finish and sign</h3>
+      <ul>
+        <li>After the game, the <b>home coach</b>, <b>visiting coach</b> and <b>referee</b> each type their name, sign in the box with a finger and tap <b>Save signature</b>.</li>
+        <li>When all three have signed, tap <b>Finalize game</b>. The sheet locks and the result goes to the standings.</li>
+        <li>Tap <b>Download game sheet</b> to save a PDF for your records (choose <b>Save as PDF</b>, or on iPhone <b>Share → Save to Files</b>).</li>
+      </ul></li>
+    <li><h3>If something goes wrong</h3>
+      <ul>
+        <li><b>Started the wrong game?</b> Tap <b>Reset game</b> at the top of the sheet. It goes back to not started and nothing is saved.</li>
+        <li><b>Page closed or refreshed?</b> Reopen the site: this device remembers your game, or enter the code again. Everything you entered is saved as you go.</li>
+        <li><b>Need a change after finalizing?</b> Email <b>info@bluejacketshockeyleague.com</b>; an admin can reopen the game.</li>
+        <li><b>No internet at the rink?</b> Keep score on paper and give it to the league so the result can be entered.</li>
+      </ul></li>
+  </ol>
+</section>
 <section id="v-signin" class="hide">
   <form class="card" id="signForm" style="max-width:440px;margin:20px auto">
     <h2>Admin sign in</h2>
@@ -225,7 +273,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 </section>
 
 <section id="v-lineup" class="hide">
-  <div class="vhead"><h2 style="margin:0">Start the game</h2><a href="#scores" class="btn" id="luBack">Back</a></div>
+  <div class="vhead"><h2 style="margin:0">Start the game</h2><div class="row"><a href="#help" class="btn">How to score</a><a href="#scores" class="btn" id="luBack">Back</a></div></div>
   <form id="newForm" class="card">
     <div id="luHead"></div>
     <div class="grid sec">
@@ -241,7 +289,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 </section>
 
 <section id="v-game" class="hide">
-  <div class="vhead"><a href="#scores" class="btn sm" id="gBack">← Scores</a><div class="row"><button class="btn sm navy hide" id="gSheet" type="button">Download game sheet</button><button class="btn sm hide" id="gReset" type="button" style="color:var(--redink)">Reset game</button><span id="gStatus"></span></div></div>
+  <div class="vhead"><a href="#scores" class="btn sm" id="gBack">← Scores</a><div class="row"><a class="btn sm" href="#help">How to score</a><button class="btn sm navy hide" id="gSheet" type="button">Download game sheet</button><button class="btn sm hide" id="gReset" type="button" style="color:var(--redink)">Reset game</button><span id="gStatus"></span></div></div>
   <div id="gDone" class="done hide row" style="justify-content:space-between"><span>This game is final and has been posted to the standings. Thank you!</span><button class="btn sm" type="button" id="gSheet2" style="color:var(--navy)">Download game sheet</button></div>
   <div id="gSb"></div>
   <div id="gAct"></div>
@@ -332,8 +380,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141505"></script>
+<script src="config.js?v=202612141723"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141505"></script>
+<script src="app.js?v=202612141723"></script>
 </body>
 </html>
