@@ -137,7 +137,7 @@ async function openCode(code, quiet) {
 function forgetCode() { sk = null; try { localStorage.removeItem('sk-code'); } catch {} render(); }
 $('#codeForm').addEventListener('submit', async e => {
   e.preventDefault(); const c = normCode($('#codeIn').value); const m = $('#codeMsg');
-  if (c.length < 6) { m.textContent = 'Enter the game code from your calendar event, for example NAEA-1215-10.'; return; }
+  if (c.length < 6) { m.textContent = 'Enter the game code from your calendar event.'; return; }
   if (!sb) { m.textContent = 'The app is not connected to its database yet.'; return; }
   m.textContent = 'Opening…';
   try { await openCode(c); m.textContent = ''; $('#codeIn').value = ''; } catch (err) { m.textContent = errText(err); }
