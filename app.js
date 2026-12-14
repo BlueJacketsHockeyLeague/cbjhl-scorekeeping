@@ -162,7 +162,7 @@ $('#codeForm').addEventListener('submit', async e => {
 });
 
 /* ---------- routing ---------- */
-const ADMIN_VIEWS = ['schedule', 'penalties', 'setup'];
+const ADMIN_VIEWS = ['schedule', 'penalties', 'reports', 'setup'];
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'scores';
   if (h.startsWith('code-')) { const c = h.slice(5); history.replaceState(null, '', '#scores'); view = 'scores'; render(); if (sb) openCode(c).catch(e => { $('#codeMsg').textContent = errText(e); }); return; }
@@ -194,6 +194,7 @@ function render() {
   if (sec === 'game') { if (enter) enterGame(); refreshGame(); }
   if (sec === 'schedule') renderSchedule();
   if (sec === 'penalties') renderPen();
+  if (sec === 'reports') renderReports();
   if (sec === 'setup') { if (enter) fillCfgForm(true); renderTeams(); }
   if (enter) window.scrollTo(0, 0);
 }
@@ -682,6 +683,44 @@ $('#pDet').addEventListener('click', e => { if (e.target.id === 'pClr') { pPick 
 const repName = () => { const t = teams[$('#pTeam').value]; return (t ? t.name : $('#pDiv').value || 'All divisions') + ' ' + today(); };
 $('#pCsvD').onclick = () => { const rows = penRows().filter(r => !pPick || r.key === pPick); download(`Penalty detail ${repName()}.csv`, toCsv([['Date', 'Division', 'Team', 'Opponent', 'Game number', 'Rink', 'Period', 'Time remaining', 'Player number', 'Player', 'Infraction', 'Penalty', 'Minutes', 'Referee', 'Game status'], ...rows.map(r => [r.g.date, r.div, r.team, r.opp, r.g.gameNo || '', r.g.rink, PLBL[r.p.period] || r.p.period, r.p.clock, r.p.num, r.p.name, r.p.infraction, r.p.ptype, pim(r.p), (r.g.refs || []).join('; '), r.g.status === 'final' ? 'Final' : 'In progress'])])); };
 $('#pCsvS').onclick = () => { const sum = {}; penRows().forEach(r => { const s = sum[r.key] || (sum[r.key] = { num: (teams[r.tid]?.roster || []).find(x => x.id === r.p.pid)?.num || r.p.num, name: r.p.name, team: r.team, div: r.div, n: 0, pim: 0, ser: 0, g: new Set(), inf: {} }); s.n++; s.pim += pim(r.p); if (SERIOUS.has(r.p.ptype)) s.ser++; s.g.add(r.g.id); s.inf[r.p.infraction] = (s.inf[r.p.infraction] || 0) + 1; }); download(`Penalty summary ${repName()}.csv`, toCsv([['Division', 'Team', 'Player number', 'Player', 'Games with a penalty', 'Penalties', 'PIM', 'Majors and misconducts', 'Infractions'], ...Object.values(sum).sort((a, b) => b.pim - a.pim).map(s => [s.div, s.team, s.num, s.name, s.g.size, s.n, s.pim, s.ser, Object.entries(s.inf).map(([k, v]) => k + ' x' + v).join('; ')])])); };
+
+/* ---------- division reports (admin) ---------- */
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const f1 = v => v === null || isNaN(v) ? '–' : (Math.round(v * 10) / 10).toFixed(1);
+const fpct = v => v === null || isNaN(v) ? '–' : v.toFixed(3).replace(/^0/, '');
+const fper = v => v === null || isNaN(v) ? '–' : Math.round(v * 100) + '%';
+function reportRows() {
+  const fr = $('#rFrom').value, to = $('#rTo').value, ex = $('#rEx').checked;
+  const gs = Object.values(games).filter(g => g.status === 'final' && (ex || g.counts !== false) && (!fr || g.date >= fr) && (!to || g.date <= to));
+  const calc = (label, list, teamIds) => {
+    const sc = list.map(g => score(g)), dec = sc.filter(s => s.home !== s.away);
+    const detail = list.filter(g => !isImported(g));
+    const pims = detail.map(g => pimOf(g, 'home') + pimOf(g, 'away')), pens = detail.map(g => (g.penalties || []).length);
+    const rec = {}; teamIds.forEach(id => { rec[id] = { gp: 0, pts: 0 }; });
+    list.forEach(g => { const s = score(g); [['home', 'away'], ['away', 'home']].forEach(([me, op]) => { const r = rec[g[me + 'Id']]; if (!r) return; r.gp++; r.pts += s[me] > s[op] ? 2 : s[me] === s[op] ? 1 : 0; }); });
+    const pcts = Object.values(rec).filter(r => r.gp).map(r => r.pts / (2 * r.gp));
+    const m = avg(pcts), sd = pcts.length ? Math.sqrt(avg(pcts.map(p => (p - (m || 0)) ** 2))) : null;
+    return { label, gp: list.length, win: avg(dec.map(s => Math.max(s.home, s.away))), lose: avg(dec.map(s => Math.min(s.home, s.away))), goals: avg(sc.map(s => s.home + s.away)), diff: avg(sc.map(s => Math.abs(s.home - s.away))),
+      ties: list.length ? sc.filter(s => s.home === s.away).length / list.length : null, oneGoal: list.length ? sc.filter(s => Math.abs(s.home - s.away) === 1).length / list.length : null,
+      over: sc.filter(s => Math.abs(s.home - s.away) > MAX_DIFF).length, homeWin: dec.length ? dec.filter(s => s.home > s.away).length / dec.length : null,
+      shutouts: sc.filter(s => (s.home === 0) !== (s.away === 0)).length, pct: m, pctHi: pcts.length ? Math.max(...pcts) : null, pctLo: pcts.length ? Math.min(...pcts) : null, pctSd: sd,
+      pim: avg(pims), pens: avg(pens), majors: detail.reduce((a, g) => a + (g.penalties || []).filter(p => SERIOUS.has(p.ptype)).length, 0), detailGames: detail.length, subs: list.filter(g => subCount(g)).length };
+  };
+  const rows = allDivs().map(d => calc(d, gs.filter(g => g.division === d), teamsIn(d).map(t => t.id))).filter(r => r.gp);
+  return { rows, all: calc('All divisions', gs, Object.keys(teams)) };
+}
+const REP_COLS = [['gp', 'Games', v => v], ['win', 'Avg winning score', f1], ['lose', 'Avg losing score', f1], ['goals', 'Avg total goals', f1], ['diff', 'Avg goal differential', f1], ['oneGoal', 'One-goal games', fper], ['ties', 'Ties', fper], ['over', 'Over 6-goal limit', v => v], ['shutouts', 'Shutouts', v => v], ['homeWin', 'Home win %', fper], ['pct', 'Avg point %', fpct], ['pctHi', 'Point % high', fpct], ['pctLo', 'Point % low', fpct], ['pctSd', 'Point % spread', fpct], ['pim', 'PIM per game', f1], ['pens', 'Penalties per game', f1], ['majors', 'Majors and misconducts', v => v], ['subs', 'Games with subs', v => v]];
+function renderReports() {
+  if (!loaded.admin) { $('#rOut').innerHTML = '<div class="empty">Loading…</div>'; return; }
+  const { rows, all } = reportRows();
+  $('#rKpi').innerHTML = all.gp ? `<div><b>${all.gp}</b><span class="muted small">final games</span></div><div><b>${f1(all.win)}–${f1(all.lose)}</b><span class="muted small">avg winning–losing score</span></div><div><b>${f1(all.diff)}</b><span class="muted small">avg goal differential</span></div><div><b class="${all.over ? 'hot' : ''}">${all.over}</b><span class="muted small">games over the 6-goal limit</span></div><div><b>${f1(all.pim)}</b><span class="muted small">penalty minutes per game</span></div>` : '';
+  if (!rows.length) { $('#rOut').innerHTML = '<div class="empty">No finalized games in this date range.</div>'; return; }
+  const maxDiff = Math.max(...rows.map(r => r.diff || 0));
+  $('#rOut').innerHTML = `<div class="card scroll"><table class="rep"><thead><tr><th>Division</th>${REP_COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rows, all].map((r, i) => `<tr${i === rows.length ? ' class="tot"' : ''}><td><b>${esc(r.label)}</b></td>${REP_COLS.map(([k, , f]) => `<td class="n${k === 'over' && r.over ? ' hot' : ''}${k === 'diff' && rows.length > 1 && r.diff === maxDiff && i < rows.length ? ' hot' : ''}">${esc(f(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="small muted">Red marks the division with the widest average margin and any games over the 6-goal limit. Penalty columns cover ${all.detailGames} of ${all.gp} games (those scored in the app).</p>`;
+}
+['#rFrom', '#rTo', '#rEx'].forEach(s => $(s).addEventListener('change', renderReports));
+$('#rCsv').onclick = () => { const { rows, all } = reportRows(); download(`Division report ${today()}.csv`, toCsv([['Division', ...REP_COLS.map(([, l]) => l)], ...[...rows, all].map(r => [r.label, ...REP_COLS.map(([k, , f]) => f(r[k]))])])); };
 
 /* ---------- setup (admin) ---------- */
 let cfgDirty = false;

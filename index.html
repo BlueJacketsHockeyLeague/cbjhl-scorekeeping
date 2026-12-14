@@ -105,6 +105,7 @@ main{padding-block:24px 64px}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 .kpis{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0 16px}
 .kpis div b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
+.rep th{white-space:nowrap;vertical-align:bottom}.rep td:first-child,.rep th:first-child{position:sticky;left:0;background:var(--panel);white-space:nowrap}.rep tr.tot td{border-top:2px solid var(--navy);font-weight:700}
 .tcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
 .tcard{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .tcard b{display:block}
@@ -173,7 +174,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <h1><a href="#scores">Blue Jackets Hockey League Scorekeeper</a><span id="seasonLbl">Scores, standings and game sheets</span></h1>
     <nav id="nav">
       <a href="#scores">Scores</a><a href="#standings">Standings</a>
-      <a href="#schedule" class="adm hide">Schedule</a><a href="#penalties" class="adm hide">Penalties</a><a href="#setup" class="adm hide">Setup</a>
+      <a href="#schedule" class="adm hide">Schedule</a><a href="#penalties" class="adm hide">Penalties</a><a href="#reports" class="adm hide">Reports</a><a href="#setup" class="adm hide">Setup</a>
       <span id="role" class="hide"></span>
       <a href="#signin" id="btnSignin">Admin sign in</a>
       <button id="btnOut" class="out hide" type="button">Sign out</button>
@@ -350,6 +351,25 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <div id="pDet"></div>
 </section>
 
+<section id="v-reports" class="hide">
+  <div class="vhead"><h2 style="margin:0">Division reports</h2><button class="btn navy" id="rCsv">Export CSV</button></div>
+  <div class="card flt">
+    <div><label for="rFrom">From</label><input id="rFrom" type="date"></div>
+    <div><label for="rTo">To</label><input id="rTo" type="date"></div>
+    <div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="rEx" class="chk"> Include exhibition games</label></div>
+  </div>
+  <p class="muted small" style="margin-top:0">Finalized games only, using the full recorded scores (not the 6-goal display limit). Penalty figures only count games scored in the app, because imported paper results have no penalty detail.</p>
+  <div id="rKpi" class="kpis"></div>
+  <div id="rOut"></div>
+  <h3 class="sec">How each figure is worked out</h3>
+  <ul class="small muted" style="max-width:860px">
+    <li><b>Avg winning / losing score:</b> goals by the winner and loser, games that weren't ties.</li>
+    <li><b>Avg goal differential:</b> the winning margin, averaged over all games (ties count as 0).</li>
+    <li><b>Point %:</b> points earned ÷ points available for each team. The division average is always about .500 because every game hands out the same points, so the <b>high</b>, <b>low</b> and <b>spread</b> (standard deviation) show how evenly matched the division is. A small spread means close competition.</li>
+    <li><b>Over 6-goal limit:</b> games where the margin was more than 6.</li>
+    <li><b>PIM per game:</b> penalty minutes by both teams combined.</li>
+  </ul>
+</section>
 <section id="v-setup" class="hide">
   <div class="vhead"><h2 style="margin:0">Season setup</h2></div>
   <div class="two">
@@ -380,8 +400,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141723"></script>
+<script src="config.js?v=202612141737"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141723"></script>
+<script src="app.js?v=202612141737"></script>
 </body>
 </html>
