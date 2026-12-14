@@ -291,6 +291,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 
 <section id="v-game" class="hide">
   <div class="vhead"><a href="#scores" class="btn sm" id="gBack">← Scores</a><div class="row"><a class="btn sm" href="#help">How to score</a><button class="btn sm navy hide" id="gSheet" type="button">Download game sheet</button><button class="btn sm hide" id="gReset" type="button" style="color:var(--redink)">Reset game</button><span id="gStatus"></span></div></div>
+  <div id="gLock" class="card hide" style="border-color:var(--red);margin-bottom:16px"></div>
   <div id="gDone" class="done hide row" style="justify-content:space-between"><span>This game is final and has been posted to the standings. Thank you!</span><button class="btn sm" type="button" id="gSheet2" style="color:var(--navy)">Download game sheet</button></div>
   <div id="gSb"></div>
   <div id="gAct"></div>
@@ -400,8 +401,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612141756"></script>
+<script src="config.js?v=202612141803"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612141756"></script>
+<script src="app.js?v=202612141803"></script>
 </body>
 </html>
