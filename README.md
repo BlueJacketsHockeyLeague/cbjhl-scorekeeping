@@ -50,7 +50,7 @@ The site is plain HTML and JavaScript hosted on GitHub Pages. Data and logins li
 - Only accounts listed in `public.admins` can read or change rosters, the schedule, game codes, signatures or penalty details.
 - The public only sees team names, scores and penalty-minute totals.
 - A game code unlocks exactly one game. Once that game is final, the code can no longer change it.
-- Codes are 8 characters chosen from 31 letters and digits, which is about 850 billion combinations.
+- New codes follow the league format: the first and last letters of the home team, the first and last letters of the away team, the date (MMDD) and the age group, e.g. N10A vs E10A on Dec 15 → `NAEA-1215-10`. If that code is already taken, a letter is added (`NAEA-1215-10B`). These codes are easy to recognise, but someone who knows the schedule can work them out.
 - Rosters (players' names) should not be committed to this repository. The `.gitignore` excludes `.csv` files.
 
 ## Files

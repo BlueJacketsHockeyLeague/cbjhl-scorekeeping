@@ -22,7 +22,17 @@ const SERIOUS = new Set(['Major', 'Misconduct', 'Game misconduct', 'Match']);
 const ROLES = [['away', 'Visiting coach'], ['home', 'Home coach'], ['ref', 'Referee']];
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const fmtCode = c => (c && c.length === 8) ? c.slice(0, 4) + '-' + c.slice(4) : (c || '');
+const fmtCode = c => !c ? '' : c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c.length > 8 ? c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8) : c;
+// League format: home first+last letter, away first+last letter, MMDD, age group; a letter is added if that code is taken.
+function readableCode(home, away, date, taken) {
+  const L = s => { const t = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return (t[0] || 'X') + (t[t.length - 1] || 'X'); };
+  const md = String(date || '').slice(5, 7) + String(date || '').slice(8, 10);
+  const age = ((String(home.division || '').match(/^(\d+)U/i) || String(away.division || '').match(/^(\d+)U/i) || [])[1]) || '';
+  const base = L(home.name) + L(away.name) + md + age;
+  if (!taken(base)) return base;
+  for (const ch of 'BCDEFGHJKMNPQRSTUVWXYZ') if (!taken(base + ch)) return base + ch;
+  return base + genCode().slice(0, 3);
+}
 const genCode = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map(x => CODE_ABC[x % CODE_ABC.length]).join(''); };
 const gameLink = code => location.origin + location.pathname + '#code-' + code;
 
@@ -127,7 +137,7 @@ async function openCode(code, quiet) {
 function forgetCode() { sk = null; try { localStorage.removeItem('sk-code'); } catch {} render(); }
 $('#codeForm').addEventListener('submit', async e => {
   e.preventDefault(); const c = normCode($('#codeIn').value); const m = $('#codeMsg');
-  if (c.length < 6) { m.textContent = 'Enter the 8-character code from your calendar event.'; return; }
+  if (c.length < 6) { m.textContent = 'Enter the game code from your calendar event, for example NAEA-1215-10.'; return; }
   if (!sb) { m.textContent = 'The app is not connected to its database yet.'; return; }
   m.textContent = 'Opening…';
   try { await openCode(c); m.textContent = ''; $('#codeIn').value = ''; } catch (err) { m.textContent = errText(err); }
@@ -452,10 +462,11 @@ $('#schCsv').onclick = () => download(`Game codes ${today()}.csv`, toCsv([['Date
 function newGameData(h, a, f) { return { division: h.division, homeId: h.id, awayId: a.id, homeName: h.name, awayName: a.name, homeDiv: h.division, awayDiv: a.division, homeCoach: h.coach || '', awayCoach: a.coach || '', date: f.date, time: f.time || '', rink: f.rink || '', gameNo: f.gameNo || '', counts: f.counts !== false, period: '1', goals: [], penalties: [], createdAt: Date.now() }; }
 async function insertGames(list) {
   for (let i = 0; i < list.length; i += 200) {
-    const chunk = list.slice(i, i + 200).map(x => { const { _status, _code, ...data } = x; return { id: 'g' + uid() + i, code: _code || genCode(), fixed: !!_code, status: _status || 'scheduled', data }; });
+    const batch = new Set(); const taken = c => batch.has(c) || Object.values(games).some(g => g.code === c);
+    const chunk = list.slice(i, i + 200).map(x => { const { _status, _code, ...data } = x; const code = _code || readableCode({ name: data.homeName, division: data.homeDiv }, { name: data.awayName, division: data.awayDiv }, data.date, taken); batch.add(code); return { id: 'g' + uid() + i, code, fixed: !!_code, status: _status || 'scheduled', data }; });
     const strip = r => ({ id: r.id, code: r.code, status: r.status, data: r.data });
     try { chk(await sb.from('games').insert(chunk.map(strip))); chunk.forEach(r => { games[r.id] = rowGame(r); }); }
-    catch (e) { if (e?.code !== '23505') throw e; for (const r of chunk) { for (let k = 0; k < 4; k++) { try { chk(await sb.from('games').insert(strip(r))); games[r.id] = rowGame(r); break; } catch (e2) { if (e2?.code !== '23505' || k === 3) throw e2; if (r.fixed) throw new Error(`Game code ${fmtCode(r.code)} (${r.data.awayName} at ${r.data.homeName}, ${r.data.date}) is already used by another game. Games before it were imported; change that code and import the rest.`); r.code = genCode(); } } } }
+    catch (e) { if (e?.code !== '23505') throw e; for (const r of chunk) { for (let k = 0; k < 4; k++) { try { chk(await sb.from('games').insert(strip(r))); games[r.id] = rowGame(r); break; } catch (e2) { if (e2?.code !== '23505' || k === 3) throw e2; if (r.fixed) throw new Error(`Game code ${fmtCode(r.code)} (${r.data.awayName} at ${r.data.homeName}, ${r.data.date}) is already used by another game. Games before it were imported; change that code and import the rest.`); const base = r.code.replace(/[B-Z]$/, ''); r.code = readableCode({ name: r.data.homeName, division: r.data.homeDiv }, { name: r.data.awayName, division: r.data.awayDiv }, r.data.date, c => c === r.code || c === base || Object.values(games).some(g => g.code === c)); } } } }
   }
 }
 function gameModal(g) {
@@ -512,7 +523,7 @@ function schPreview() {
     const hsv = ci.hs >= 0 ? String(r[ci.hs] ?? '').trim() : '', asv = ci.as >= 0 ? String(r[ci.as] ?? '').trim() : ''; const hasRes = hsv !== '' || asv !== ''; const result = hasRes && /^\d{1,2}$/.test(hsv) && /^\d{1,2}$/.test(asv) ? { home: +hsv, away: +asv } : null;
     const ex = h0 && a0 && date ? Object.values(games).find(g => g.date === date && g.homeId === h0.id && g.awayId === a0.id) : null;
     const upd = ex && result && ex.status === 'scheduled' ? ex : null; const dup = ex && !upd;
-    const code = ci.code >= 0 ? normCode(r[ci.code]) : ''; const codeBad = code && (code.length !== 8 || [...code].some(ch => !CODE_ABC.includes(ch))); const codeUsed = code && !codeBad && (Object.values(games).some(g => g.code === code) || seenCodes.has(code)); if (code) seenCodes.add(code);
+    const code = ci.code >= 0 ? normCode(r[ci.code]) : ''; const codeBad = code && !/^[A-Z0-9]{6,16}$/.test(code); const codeUsed = code && !codeBad && (Object.values(games).some(g => g.code === code) || seenCodes.has(code)); if (code) seenCodes.add(code);
     const probs = []; if (!date) probs.push('date'); if (codeBad) probs.push('game code format'); if (codeUsed) probs.push('game code already used'); if (hasRes && !result) probs.push('score'); if (dup) probs.push('already in the schedule'); const key = h0 && a0 && date ? date + h0.id + a0.id : ''; if (key && seen.has(key)) probs.push('listed twice in this file'); if (key) seen.add(key); if (time === null) probs.push('time'); if (!h0) probs.push('home team'); if (!a0) probs.push('visiting team'); if (h0 && a0 && h0.id === a0.id) probs.push('same team twice');
     return { row: i + 2, r, h: h0, a: a0, result, upd, code, f: { date, time: time || '', rink, gameNo: ci.no >= 0 ? r[ci.no] : '', counts: !(ci.counts >= 0 && /^(n|no|false|0)$/i.test(String(r[ci.counts] || '').trim())) }, probs, newRink: rink && !(cfg.rinks || []).includes(rink) };
   });
