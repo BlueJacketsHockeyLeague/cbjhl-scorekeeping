@@ -229,9 +229,11 @@ function renderScores() {
   const match = g => (!d || g.division === d || g.homeDiv === d || g.awayDiv === d) && (!tm || g.homeId === tm || g.awayId === tm);
   const filt = !!(d || tm), label = tname || d;
   $('#gClrF').classList.toggle('hide', !filt);
-  $('#upH').textContent = filt ? `Upcoming: ${label}` : 'Upcoming'; $('#finH').textContent = filt ? `Completed games: ${label}` : 'Completed games';
-  const up = all.filter(g => g.status === 'scheduled' && (g.date || '') >= t && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b))).slice(0, filt ? 60 : 24);
-  $('#upList').innerHTML = up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? 'No upcoming games for this selection.' : 'No upcoming games posted.') : 'Loading…'}</div>`;
+  $('#upH').innerHTML = (filt ? `Upcoming: ${esc(label)}` : 'Upcoming') + ' <span class="muted" style="font-size:.6em;font-weight:500">next 7 days</span>'; $('#finH').textContent = filt ? `Completed games: ${label}` : 'Completed games';
+  const wk = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); })();
+  const up = all.filter(g => g.status === 'scheduled' && (g.date || '') >= t && (g.date || '') <= wk && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)));
+  const later = all.filter(g => g.status === 'scheduled' && (g.date || '') > wk && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)))[0];
+  $('#upList').innerHTML = up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? `No games ${filt ? 'for this selection ' : ''}in the next 7 days.${later ? ` Next game: ${esc(fmtDate(later.date))}.` : ''}` : 'Loading…'}</div>`;
   const fin = all.filter(g => g.status === 'final' && match(g)).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
   $('#finList').innerHTML = fin.length ? `<div class="gcards">${fin.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? 'No completed games for this selection.' : 'No completed games yet.') : 'Loading…'}</div>`;
 }
