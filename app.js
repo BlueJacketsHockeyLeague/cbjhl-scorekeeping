@@ -48,6 +48,7 @@ let isAdmin = false, adminUid = '', adminErr = '';
 let board = { config: {}, teams: [], games: [] };
 let cfg = { season: '', divisions: [], rinks: [] }, teams = {}, games = {};
 let sk = null; // { code, id, game, homeTeam, awayTeam, sigs }
+let upAll = false; // Scores page: show every upcoming game for the chosen division or team
 let skHolder = false; // this device is the active scorer for sk's game
 const devId = (() => { try { let d = localStorage.getItem('dev-id'); if (!d) { d = 'd' + uid() + uid(); localStorage.setItem('dev-id', d); } return d; } catch { return 'd' + uid() + uid(); } })();
 const otherDevice = e => /another device/i.test(errText(e));
@@ -229,11 +230,18 @@ function renderScores() {
   const match = g => (!d || g.division === d || g.homeDiv === d || g.awayDiv === d) && (!tm || g.homeId === tm || g.awayId === tm);
   const filt = !!(d || tm), label = tname || d;
   $('#gClrF').classList.toggle('hide', !filt);
-  $('#upH').textContent = filt ? `Upcoming this Week: ${label}` : 'Upcoming this Week'; $('#finH').textContent = filt ? `Completed games: ${label}` : 'Completed games';
+  $('#upH').textContent = filt ? `${upAll ? 'All upcoming games' : 'Upcoming this Week'}: ${label}` : 'Upcoming this Week'; $('#finH').textContent = filt ? `Completed games: ${label}` : 'Completed games';
   const wk = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); })();
-  const up = all.filter(g => g.status === 'scheduled' && (g.date || '') >= t && (g.date || '') <= wk && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)));
+  if (!filt) upAll = false; const showAll = filt && upAll;
+  const up = all.filter(g => g.status === 'scheduled' && (g.date || '') >= t && (showAll || (g.date || '') <= wk) && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)));
   const later = all.filter(g => g.status === 'scheduled' && (g.date || '') > wk && match(g)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)))[0];
-  $('#upList').innerHTML = up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? `No games ${filt ? (tm ? 'for this team ' : 'for this division ') : ''}this week.${later ? ` Next game: ${esc(fmtDate(later.date))}.` : ''}` : 'Loading…'}</div>`;
+  const who = tm ? 'team' : 'division';
+  const btn = !ld ? '' : showAll ? `<button class="btn sm" type="button" id="upToggle">Show this week only</button>`
+    : filt ? (later ? `<button class="btn sm" type="button" id="upToggle">See all upcoming games for this ${who}</button>` : '')
+    : (later ? '<span class="small muted">Choose a division or team above to see all of its upcoming games.</span>' : '');
+  $('#upList').innerHTML = (up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (showAll ? `No upcoming games for this ${who}.` : `No games ${filt ? `for this ${who} ` : ''}this week.${later ? ` Next game: ${esc(fmtDate(later.date))}.` : ''}`) : 'Loading…'}</div>`)
+    + (btn ? `<div style="margin-top:12px">${btn}</div>` : '');
+  const ub = $('#upToggle'); if (ub) ub.onclick = () => { upAll = !upAll; renderScores(); };
   const fin = all.filter(g => g.status === 'final' && match(g)).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
   $('#finList').innerHTML = fin.length ? `<div class="gcards">${fin.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? (tm ? 'No completed games for this team.' : 'No completed games for this division.') : 'No completed games yet.') : 'Loading…'}</div>`;
 }
@@ -243,8 +251,8 @@ function renderKeep() {
   else mg.classList.add('hide');
 }
 const saveScoreFilter = () => { try { localStorage.setItem('score-filter', JSON.stringify({ d: $('#gDivF').value, t: $('#gTeamF').value })); } catch {} };
-$('#gDivF').onchange = () => { $('#gTeamF').value = ''; $('#gTeamF').dataset.want = ''; renderScores(); saveScoreFilter(); };
-$('#gTeamF').onchange = () => { renderScores(); saveScoreFilter(); };
+$('#gDivF').onchange = () => { upAll = false; $('#gTeamF').value = ''; $('#gTeamF').dataset.want = ''; renderScores(); saveScoreFilter(); };
+$('#gTeamF').onchange = () => { upAll = false; renderScores(); saveScoreFilter(); };
 $('#gClrF').onclick = () => { $('#gDivF').value = ''; $('#gTeamF').value = ''; $('#gTeamF').dataset.want = ''; renderScores(); saveScoreFilter(); };
 
 function renderPublic() {
