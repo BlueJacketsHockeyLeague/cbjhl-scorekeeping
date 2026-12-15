@@ -445,6 +445,22 @@ revoke all on function public.admin_respond(text, text, boolean) from public, an
 grant execute on function public.admin_claim(text, text, boolean) to authenticated;
 grant execute on function public.admin_respond(text, text, boolean) to authenticated;
 
+-- ---------- League-approved subs: read another team's roster with a game code ----------
+create or replace function public.sk_roster(p_code text, p_team text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare g public.games; t jsonb;
+begin
+  g := public._game_by_code(p_code);
+  if g.status = 'final' then raise exception 'This game is already final.'; end if;
+  select data into t from public.teams where id = p_team;
+  if t is null then raise exception 'Team not found.'; end if;
+  return jsonb_build_object('name', t->>'name', 'division', t->>'division',
+    'roster', coalesce((select jsonb_agg(jsonb_build_object('id', p->>'id', 'num', coalesce(p->>'num', ''), 'name', p->>'name', 'pos', coalesce(p->>'pos', '')))
+                        from jsonb_array_elements(coalesce(t->'roster', '[]'::jsonb)) p), '[]'::jsonb));
+end $$;
+
+grant execute on function public.sk_roster(text, text) to anon, authenticated;
+
 -- ---------- Starting settings (edit later on the Setup page) ----------
 insert into public.config (id, data) values (1, '{
   "season": "2026–27",
