@@ -454,6 +454,9 @@ begin
   if g.status = 'final' then raise exception 'This game is already final.'; end if;
   select data into t from public.teams where id = p_team;
   if t is null then raise exception 'Team not found.'; end if;
+  if substring(t->>'division' from '^(\d+)U') is distinct from substring(g.data->>'division' from '^(\d+)U') then
+    raise exception 'Subs must come from a team in the same age group.';
+  end if;
   return jsonb_build_object('name', t->>'name', 'division', t->>'division',
     'roster', coalesce((select jsonb_agg(jsonb_build_object('id', p->>'id', 'num', coalesce(p->>'num', ''), 'name', p->>'name', 'pos', coalesce(p->>'pos', '')))
                         from jsonb_array_elements(coalesce(t->'roster', '[]'::jsonb)) p), '[]'::jsonb));

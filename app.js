@@ -330,9 +330,8 @@ function buildLineup() {
 // Subs come from another team's roster: choose the team, then tick the players.
 function subTeams(g) {
   const all = (isAdmin ? Object.values(teams) : (board.teams || [])).filter(t => t.id !== g.homeId && t.id !== g.awayId && String(t.name).toUpperCase() !== 'CIHC');
-  const age = ageOf(g.division), same = all.filter(t => ageOf(t.division) === age), other = all.filter(t => ageOf(t.division) !== age);
-  const grp = (lbl, list) => list.length ? `<optgroup label="${esc(lbl)}">${list.sort((a, b) => a.name.localeCompare(b.name)).map(t => opt(t.id, t.name + ' (' + t.division + ')')).join('')}</optgroup>` : '';
-  return grp((age ? age + 'U' : 'Same age group') + ' teams', same) + grp('Other age groups', other);
+  const age = ageOf(g.division), same = all.filter(t => ageOf(t.division) === age);
+  return same.sort((a, b) => a.name.localeCompare(b.name)).map(t => opt(t.id, t.name + ' (' + t.division + ')')).join('');
 }
 function subPicker(g, s) {
   const tid = nSubFrom[s], r = tid ? subRost[tid] : null;
@@ -341,7 +340,7 @@ function subPicker(g, s) {
   if (tid && !r) list = '<p class="small muted" style="margin:6px 0 0">Loading roster…</p>';
   else if (r && r.error) list = `<p class="small" style="color:var(--redink);margin:6px 0 0">${esc(r.error)}</p>`;
   else if (r) list = r.roster.length ? `<p class="small muted" style="margin:8px 0 4px">Tick each player subbing in for ${esc(side(g, s))}:</p><ul class="plist">${[...r.roster].sort(byNum).map(p => `<li><input type="checkbox" class="chk" data-pick="${s}" data-pid="${esc(p.id)}" ${picked.has(p.id) ? 'checked' : ''} aria-label="Sub: ${esc(p.name)}"><span class="num">${esc(p.num)}</span><span>${esc(p.name)}${p.pos ? ' <span class="muted small">' + esc(p.pos) + '</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="small muted" style="margin:6px 0 0">No players on this team’s roster.</p>';
-  return `<div style="margin-top:10px"><label for="subT-${s}">Team the subs are from</label><select id="subT-${s}" data-subteam="${s}">${opt('', 'Choose a team')}${subTeams(g)}</select>${list}
+  return `<div style="margin-top:10px"><label for="subT-${s}">Team the subs are from <span class="muted small">(${esc(ageOf(g.division))}U teams)</span></label><select id="subT-${s}" data-subteam="${s}">${opt('', 'Choose a team')}${subTeams(g)}</select>${list}
     <p class="small muted" style="margin:6px 0 0">Subs from more than one team? Choose the next team and tick those players too.</p></div>`;
 }
 async function loadSubRoster(tid) {
