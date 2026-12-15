@@ -707,8 +707,9 @@ function gameModal(g) {
   const sched = !g || g.status === 'scheduled', fin = g?.status === 'final', teamsOk = sched || fin, divs = allDivs();
   const div = g ? g.division : divs[0] || '';
   const cross = !!g && ((teams[g.homeId]?.division || g.homeDiv) !== (teams[g.awayId]?.division || g.awayDiv));
-  const tsel = (id, cur, d) => `<select id="${id}" ${teamsOk ? '' : 'disabled'}>${opt('', 'Choose a team')}${(cross ? teamsIn('') : teamsIn(d)).map(t => opt(t.id, cross ? t.name + ' (' + t.division + ')' : t.name, t.id === cur)).join('')}</select>`;
-  modal(g ? 'Edit game' : 'Schedule a game', `<div class="grid"><div><label for="mDiv">Division</label><select id="mDiv" ${teamsOk ? '' : 'disabled'}>${divs.map(d => opt(d, d, d === div)).join('')}</select></div><div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="mAll" class="chk" ${teamsOk ? '' : 'disabled'} ${cross ? 'checked' : ''}> Cross-division game</label></div></div>
+  const sameAge = d => teamsIn('').filter(t => ageOf(t.division) === ageOf(d));
+  const tsel = (id, cur, d) => `<select id="${id}" ${teamsOk ? '' : 'disabled'}>${opt('', 'Choose a team')}${(cross ? sameAge(d) : teamsIn(d)).map(t => opt(t.id, cross ? t.name + ' (' + t.division + ')' : t.name, t.id === cur)).join('')}</select>`;
+  modal(g ? 'Edit game' : 'Schedule a game', `<div class="grid"><div><label for="mDiv">Division</label><select id="mDiv" ${teamsOk ? '' : 'disabled'}>${divs.map(d => opt(d, d, d === div)).join('')}</select></div><div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="mAll" class="chk" ${teamsOk ? '' : 'disabled'} ${cross ? 'checked' : ''}> Cross-division game <span class="muted small">(same age group)</span></label></div></div>
   <div class="grid"><div><label for="mHome">Home team (blue)</label>${tsel('mHome', g?.homeId, div)}</div><div><label for="mAway">Visiting team (white)</label>${tsel('mAway', g?.awayId, div)}</div></div>
   ${g && !sched ? `<button type="button" class="btn sm" id="mSwap" style="justify-self:start" ${fin ? '' : 'disabled'}>Switch home and visitor</button>` : ''}
   ${g && g.status === 'live' ? '<p class="small muted" style="margin:0">Teams can be changed before a game starts or after it is final, not while it is being scored.</p>' : ''}
@@ -732,7 +733,7 @@ function gameModal(g) {
     async () => {
       const err = m => { $('#fErr').textContent = m; return false; };
       const h = teams[$('#mHome').value], a = teams[$('#mAway').value];
-      if (teamsOk && (!h || !a)) return err('Choose both teams.'); if (teamsOk && h.id === a.id) return err('A team cannot play itself.');
+      if (teamsOk && (!h || !a)) return err('Choose both teams.'); if (teamsOk && h.id === a.id) return err('A team cannot play itself.'); if (teamsOk && ageOf(h.division) !== ageOf(a.division)) return err('Both teams must be in the same age group.');
       const teamsChanged = g && teamsOk && (h.id !== g.homeId || a.id !== g.awayId);
       let newScore = null;
       if (imp) { const hs = $('#mHS').value.trim(), as = $('#mAS').value.trim(); if (!/^\d{1,2}$/.test(hs) || !/^\d{1,2}$/.test(as)) return err('Enter both scores as whole numbers.'); newScore = { home: +hs, away: +as }; }
@@ -754,7 +755,7 @@ function gameModal(g) {
       }
       loadBoard(); renderSchedule();
     }, g ? 'Save' : 'Schedule game');
-  const fillTeams = () => { const all = $('#mAll').checked, d = $('#mDiv').value; ['#mHome', '#mAway'].forEach(s => { const v = $(s).value; $(s).innerHTML = opt('', 'Choose a team') + (all ? teamsIn('') : teamsIn(d)).map(t => opt(t.id, all ? t.name + ' (' + t.division + ')' : t.name)).join(''); $(s).value = v; }); };
+  const fillTeams = () => { const all = $('#mAll').checked, d = $('#mDiv').value; ['#mHome', '#mAway'].forEach(s => { const v = $(s).value; $(s).innerHTML = opt('', 'Choose a team') + (all ? sameAge(d) : teamsIn(d)).map(t => opt(t.id, all ? t.name + ' (' + t.division + ')' : t.name)).join(''); $(s).value = v; }); };
   const cntLbl = () => { const h = teams[$('#mHome').value], a = teams[$('#mAway').value]; $('#mCntHL').textContent = h ? h.name + ' (home)' : 'Home team'; $('#mCntAL').textContent = a ? a.name + ' (visitor)' : 'Visiting team'; };
   $('#mDiv').onchange = () => { fillTeams(); cntLbl(); }; $('#mAll').onchange = () => { fillTeams(); cntLbl(); };
   ['#mHome', '#mAway'].forEach(s => $(s).addEventListener('change', cntLbl)); setTimeout(cntLbl);
@@ -802,7 +803,7 @@ function schPreview() {
     const ex = h0 && a0 && date ? Object.values(games).find(g => g.date === date && g.homeId === h0.id && g.awayId === a0.id) : null;
     const upd = ex && result && ex.status === 'scheduled' ? ex : null; const dup = ex && !upd;
     const code = ci.code >= 0 ? normCode(r[ci.code]) : ''; const codeBad = code && !/^[A-Z0-9]{6,16}$/.test(code); const codeUsed = code && !codeBad && (Object.values(games).some(g => g.code === code) || seenCodes.has(code)); if (code) seenCodes.add(code);
-    const probs = []; if (!date) probs.push('date'); if (codeBad) probs.push('game code format'); if (codeUsed) probs.push('game code already used'); if (hasRes && !result) probs.push('score'); if (dup) probs.push('already in the schedule'); const key = h0 && a0 && date ? date + h0.id + a0.id : ''; if (key && seen.has(key)) probs.push('listed twice in this file'); if (key) seen.add(key); if (time === null) probs.push('time'); if (!h0) probs.push('home team'); if (!a0) probs.push('visiting team'); if (h0 && a0 && h0.id === a0.id) probs.push('same team twice');
+    const probs = []; if (!date) probs.push('date'); if (codeBad) probs.push('game code format'); if (codeUsed) probs.push('game code already used'); if (hasRes && !result) probs.push('score'); if (dup) probs.push('already in the schedule'); const key = h0 && a0 && date ? date + h0.id + a0.id : ''; if (key && seen.has(key)) probs.push('listed twice in this file'); if (key) seen.add(key); if (time === null) probs.push('time'); if (!h0) probs.push('home team'); if (!a0) probs.push('visiting team'); if (h0 && a0 && h0.id === a0.id) probs.push('same team twice'); if (h0 && a0 && ageOf(h0.division) !== ageOf(a0.division)) probs.push('teams are in different age groups');
     return { row: i + 2, r, h: h0, a: a0, result, upd, code, f: { date, time: time || '', rink, gameNo: ci.no >= 0 ? r[ci.no] : '', counts: !(ci.counts >= 0 && /^(n|no|false|0)$/i.test(String(r[ci.counts] || '').trim())) }, probs, newRink: rink && !(cfg.rinks || []).includes(rink) };
   });
   const good = out.filter(x => !x.probs.length); schPending = good;
