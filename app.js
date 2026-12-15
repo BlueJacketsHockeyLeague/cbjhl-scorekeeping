@@ -373,10 +373,10 @@ async function claim(force) {
 function lockBanner() {
   const g = G(), el = $('#gLock'); if (!g || !el) return;
   const asSk = !!sk && sk.id === g.id && !isAdmin;
-  const other = g.status === 'live' && (asSk ? !skHolder : (g.lock && g.lock.at > Date.now() - 90000));
+  const other = g.status === 'live' && (asSk ? !skHolder : !!g.lock);
   el.classList.toggle('hide', !other);
   if (!other) return;
-  el.innerHTML = asSk ? `<div class="row" style="justify-content:space-between"><span><b>This game is being scored on another device.</b> You're seeing it read-only, and it updates every few seconds. If that device has stopped scoring (dead battery, hand-off), take over here.</span><button class="btn red" type="button" id="takeOver">Take over scoring</button></div>`
+  el.innerHTML = asSk ? `<div class="row" style="justify-content:space-between"><span><b>This game is being scored on another device.</b> You're seeing it read-only, and it updates every few seconds. It stays with that device until the game ends. If it has stopped scoring (dead battery, hand-off), take over here.</span><button class="btn red" type="button" id="takeOver">Take over scoring</button></div>`
     : `<span><b>A scorekeeper is scoring this game on their device.</b> Your changes are saved one at a time, so they won't overwrite each other.</span>`;
   const b = $('#takeOver'); if (b) b.onclick = async () => { if (!await confirmBox('Take over scoring on this device? The other device will switch to read-only.', 'Take over')) return; await claim(true); if (skHolder) toast('This device is now scoring the game.'); await pollGame(true); };
 }

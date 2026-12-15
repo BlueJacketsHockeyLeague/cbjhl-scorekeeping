@@ -2,12 +2,12 @@
 -- so two devices can never overwrite each other. Run once in Supabase: SQL Editor > New query > paste > Run.
 -- (Also included in schema.sql for new setups.)
 
--- The scoring device "holds" the game. A hold goes stale after 90 seconds without activity.
+-- The scoring device "holds" the game until the game ends or another device presses "Take over scoring".
+-- There is no time limit: a quiet stretch never hands the game to someone else.
 create or replace function public._lock_ok(g public.games, p_device text) returns boolean
 language sql stable as $$
   select g.data->'lock' is null
-      or g.data->'lock'->>'device' = p_device
-      or coalesce((g.data->'lock'->>'at')::numeric, 0) < extract(epoch from now()) * 1000 - 90000;
+      or g.data->'lock'->>'device' = p_device;
 $$;
 
 create or replace function public._set_lock(p_id text, p_device text) returns void
