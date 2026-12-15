@@ -393,16 +393,61 @@ async function claim(force) {
   try {
     const r = asAdmin(g) ? chk(await sb.rpc('admin_claim', { p_id: g.id, p_device: devId, p_force: !!force }))
       : (sk && sk.id === g.id) ? chk(await sb.rpc('sk_claim', { p_code: sk.code, p_device: devId, p_force: !!force })) : null;
-    if (r && G() && G().id === g.id) skHolder = !!r.holder;
+    if (r && G() && G().id === g.id) { skHolder = !!r.holder; if (r.now) skew = r.now - Date.now(); if ('req' in r) g.lockReq = r.req || undefined; }
+    return r;
   } catch (e) { if (force) toast(errText(e)); }
 }
+// ---- Handing scoring to another device: a 30-second request ----
+let skew = 0, pubTick = 0; // server clock minus this device's clock
+const HANDOVER_MS = 30000;
+const reqLeft = req => Math.max(0, Math.ceil((req.at + HANDOVER_MS - (Date.now() + skew)) / 1000));
+const freshReq = g => g && g.status === 'live' && g.lockReq && (Date.now() + skew - g.lockReq.at) < 180000 ? g.lockReq : null;
+async function respond(handover) {
+  const g = G(); if (!g) return;
+  try {
+    if (asAdmin(g)) chk(await sb.rpc('admin_respond', { p_id: g.id, p_device: devId, p_handover: handover }));
+    else chk(await sb.rpc('sk_respond', { p_code: sk.code, p_device: devId, p_handover: handover }));
+    if (handover) skHolder = false; delete g.lockReq;
+    toast(handover ? 'Scoring handed to the other device.' : 'You are still scoring this game.');
+  } catch (e) { toast(errText(e)); }
+  await pollGame(true);
+}
+let hoShown = 0, claiming = false;
+function handoverTick() {
+  const g = G(); if (!g || view !== 'game') return; const req = freshReq(g);
+  if (req && skHolder && req.device !== devId) {
+    // This device is scoring and someone asked to take over.
+    const n = reqLeft(req);
+    if (hoShown !== req.at && $('#ovl').classList.contains('hide')) {
+      hoShown = req.at;
+      modal('Another device wants to score this game', `<p style="margin:0">Scoring passes to the other device in <b id="hoN">${n}</b> seconds. Finish any goal or penalty you're entering first.</p><p class="small muted" style="margin:0">If you're still at the scorer's table, you can keep scoring here.</p>`,
+        async () => { await respond(true); }, 'Hand over now', () => { if (freshReq(G()) && skHolder) respond(false); });
+      $('#mX').textContent = 'Keep scoring';
+    }
+    const el = $('#hoN'); if (el) el.textContent = n;
+    if (n === 0 && $('#hoN')) closeModal(false);
+  } else if (hoShown && $('#hoN')) { closeModal(false); }
+  if (req && !skHolder && req.device === devId && reqLeft(req) === 0 && !claiming) {
+    claiming = true; claim(true).then(async r => { claiming = false; if (r && r.holder) { toast('This device is now scoring the game.'); await pollGame(true); } });
+  }
+  lockBanner();
+}
+setInterval(handoverTick, 1000);
 function lockBanner() {
   const g = G(), el = $('#gLock'); if (!g || !el) return;
-  const other = g.status === 'live' && !skHolder;
-  el.classList.toggle('hide', !other);
-  if (!other) return;
-  el.innerHTML = `<div class="row" style="justify-content:space-between"><span><b>This game is being scored on another device.</b> You're seeing it read-only, and it updates every few seconds. It stays with that device until the game ends. If it has stopped scoring (dead battery, hand-off), take over here.</span><button class="btn red" type="button" id="takeOver">Take over scoring</button></div>`;
-  const b = $('#takeOver'); if (b) b.onclick = async () => { if (!await confirmBox('Take over scoring on this device? The other device will switch to read-only.', 'Take over')) return; await claim(true); if (skHolder) toast('This device is now scoring the game.'); await pollGame(true); };
+  const req = freshReq(g), live = g.status === 'live';
+  const mine = req && req.device === devId, theirs = req && req.device !== devId;
+  const denied = !skHolder && g.lockDenied && g.lockDenied.device === devId && (Date.now() + skew - g.lockDenied.at) < 600000;
+  const show = live && (!skHolder || theirs);
+  el.classList.toggle('hide', !show);
+  if (!show) return;
+  const html = skHolder ? `<div class="row" style="justify-content:space-between"><span><b>Another device asked to take over scoring.</b> It passes over in <b>${reqLeft(req)}</b> seconds unless you keep scoring.</span><div class="row"><button class="btn" type="button" id="hoKeep">Keep scoring</button><button class="btn red" type="button" id="hoGive">Hand over now</button></div></div>`
+    : mine ? `<div class="row" style="justify-content:space-between"><span><b>Asking the other device to hand over.</b> Scoring passes to this device in <b>${reqLeft(req)}</b> seconds, or sooner if they hand over.</span></div>`
+    : `<div class="row" style="justify-content:space-between"><span><b>This game is being scored on another device.</b> You're seeing it read-only, and it updates every few seconds. ${denied ? '<b>The other device chose to keep scoring.</b> ' : ''}If that device has stopped scoring (dead battery, hand-off), you can take over. They get 30 seconds to hand over first.</span><button class="btn red" type="button" id="takeOver">${denied ? 'Ask again' : 'Take over scoring'}</button></div>`;
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  const b = $('#takeOver'); if (b) b.onclick = async () => { if (!await confirmBox('Ask to take over scoring on this device? The device scoring now gets 30 seconds to hand over, then scoring passes to you.', 'Ask to take over')) return; const r = await claim(true); if (r && r.holder) toast('This device is now scoring the game.'); await pollGame(true); };
+  const k = $('#hoKeep'); if (k) k.onclick = () => respond(false);
+  const gv = $('#hoGive'); if (gv) gv.onclick = () => respond(true);
 }
 let lastSnap = '', pollStatus = '';
 async function pollGame(force) {
@@ -419,7 +464,7 @@ async function pollGame(force) {
   const g2 = G(); if (!g2) return;
   if (sk && sk.id === g2.id && !isAdmin) newSigs = sk.sigs;
   if (g2.status === 'live' && g2.lock && g2.lock.device) skHolder = g2.lock.device === devId; else if (g2.status !== 'live') skHolder = false;
-  const snap = JSON.stringify([g2.status, g2.period, g2.goals, g2.penalties, g2.lock?.device, skHolder, Object.keys(newSigs || {}).sort()]);
+  const snap = JSON.stringify([g2.status, g2.period, g2.goals, g2.penalties, g2.lock?.device, g2.lockReq?.at, g2.lockDenied?.at, skHolder, Object.keys(newSigs || {}).sort()]);
   const wasStatus = pollStatus; pollStatus = g2.status;
   if (g2.status === 'scheduled' && (wasStatus === '' || wasStatus === 'scheduled')) { lastSnap = snap; return; } // don't wipe a lineup being filled in
   if (g2.status !== 'scheduled' && !$('#v-lineup').classList.contains('hide')) { lastSnap = snap; sigs = { ...(newSigs || {}) }; lastKey = ''; render(); if (wasStatus === 'scheduled' || wasStatus === '') toast('This game was started on another device.'); return; }
@@ -997,7 +1042,7 @@ window.addEventListener('hashchange', route);
   if (code && !isAdmin) { try { await openCode(code, true); } catch { try { localStorage.removeItem('sk-code'); } catch {} } }
   render();
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT' && isAdmin) setTimeout(() => { isAdmin = false; loaded.admin = false; render(); }, 0); });
-  setInterval(() => { if (document.hidden || view !== 'game') return; const g = G(); if (g && (g.status === 'live' || g.status === 'scheduled')) pollGame(false); else if (!g && (board.games || []).some(x => x.id === arg && x.status === 'live')) loadBoard().then(render); }, 5000);
+  setInterval(() => { if (document.hidden || view !== 'game') return; const g = G(); if (g && (g.status === 'live' || g.status === 'scheduled')) pollGame(false); else if (!g && ++pubTick % 5 === 0 && (board.games || []).some(x => x.id === arg && x.status === 'live')) loadBoard().then(render); }, 3000);
   setInterval(async () => { if (document.hidden) return; if (['scores', 'standings'].includes(view) || (view === 'game' && !G())) { await loadBoard(); render(); } }, 60000);
 })();
 })();
