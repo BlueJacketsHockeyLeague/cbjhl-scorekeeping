@@ -674,12 +674,29 @@ async function insertGames(list) {
     catch (e) { if (e?.code !== '23505') throw e; for (const r of chunk) { for (let k = 0; k < 4; k++) { try { chk(await sb.from('games').insert(strip(r))); games[r.id] = rowGame(r); break; } catch (e2) { if (e2?.code !== '23505' || k === 3) throw e2; if (r.fixed) throw new Error(`Game code ${fmtCode(r.code)} (${r.data.awayName} at ${r.data.homeName}, ${r.data.date}) is already used by another game. Games before it were imported; change that code and import the rest.`); const base = r.code.replace(/[B-Z]$/, ''); r.code = readableCode({ name: r.data.homeName, division: r.data.homeDiv }, { name: r.data.awayName, division: r.data.awayDiv }, r.data.date, c => c === r.code || c === base || Object.values(games).some(g => g.code === c)); } } } }
   }
 }
+// Flip everything that is recorded by side (home/away), so goals, penalties, lineups and a forfeit follow the teams.
+const flipSide = t => t === 'home' ? 'away' : t === 'away' ? 'home' : t;
+function swapSides(d) {
+  d.goals = (d.goals || []).map(x => ({ ...x, team: flipSide(x.team) }));
+  d.penalties = (d.penalties || []).map(x => ({ ...x, team: flipSide(x.team) }));
+  ['lineups', 'scratches', 'subs'].forEach(k => { if (d[k] && typeof d[k] === 'object') d[k] = { home: d[k].away, away: d[k].home }; });
+  if (d.forfeit) d.forfeit = { ...d.forfeit, team: flipSide(d.forfeit.team), played: (d.forfeit.played || []).map(x => ({ ...x, team: flipSide(x.team) })) };
+  return d;
+}
 function gameModal(g) {
-  const sched = !g || g.status === 'scheduled', divs = allDivs();
+  const sched = !g || g.status === 'scheduled', fin = g?.status === 'final', teamsOk = sched || fin, divs = allDivs();
   const div = g ? g.division : divs[0] || '';
-  const tsel = (id, cur, d) => `<select id="${id}" ${sched ? '' : 'disabled'}>${opt('', 'Choose a team')}${teamsIn(d).map(t => opt(t.id, t.name, t.id === cur)).join('')}</select>`;
-  modal(g ? 'Edit game' : 'Schedule a game', `<div class="grid"><div><label for="mDiv">Division</label><select id="mDiv" ${sched ? '' : 'disabled'}>${divs.map(d => opt(d, d, d === div)).join('')}</select></div><div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="mAll" class="chk" ${sched ? '' : 'disabled'}> Teams from every division</label></div></div>
-  <div class="grid"><div><label for="mHome">Home team</label>${tsel('mHome', g?.homeId, div)}</div><div><label for="mAway">Visiting team</label>${tsel('mAway', g?.awayId, div)}</div></div>
+  const tsel = (id, cur, d) => `<select id="${id}" ${teamsOk ? '' : 'disabled'}>${opt('', 'Choose a team')}${teamsIn(d).map(t => opt(t.id, t.name, t.id === cur)).join('')}</select>`;
+  modal(g ? 'Edit game' : 'Schedule a game', `<div class="grid"><div><label for="mDiv">Division</label><select id="mDiv" ${teamsOk ? '' : 'disabled'}>${divs.map(d => opt(d, d, d === div)).join('')}</select></div><div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="mAll" class="chk" ${teamsOk ? '' : 'disabled'}> Teams from every division</label></div></div>
+  <div class="grid"><div><label for="mHome">Home team (blue)</label>${tsel('mHome', g?.homeId, div)}</div><div><label for="mAway">Visiting team (white)</label>${tsel('mAway', g?.awayId, div)}</div></div>
+  ${g && !sched ? `<button type="button" class="btn sm" id="mSwap" style="justify-self:start" ${fin ? '' : 'disabled'}>Switch home and visitor</button>` : ''}
+  ${g && g.status === 'live' ? '<p class="small muted" style="margin:0">Teams can be changed before a game starts or after it is final, not while it is being scored.</p>' : ''}
+  ${fin ? `<div id="mScoreW" class="hide" style="background:var(--bg2,#f3f5f8);border-radius:10px;padding:10px 12px">
+    <div style="font-weight:600;margin-bottom:4px">The score</div>
+    <label class="row" style="font-weight:500;flex-wrap:nowrap;align-items:flex-start;gap:8px"><input type="radio" name="mKeep" value="team" style="width:18px;height:18px;flex:none;margin:0" checked> Stays with each team <span class="muted small">(use when home and visitor were entered the wrong way round)</span></label>
+    <label class="row" style="font-weight:500;flex-wrap:nowrap;align-items:flex-start;gap:8px"><input type="radio" name="mKeep" value="side" style="width:18px;height:18px;flex:none;margin:0"> Stays with home and visitor <span class="muted small">(use when the wrong teams were entered)</span></label>
+  </div>
+  <p class="small" id="mPrev" style="margin:0"></p>` : ''}
   <div class="grid"><div><label for="mDate">Date</label><input type="date" id="mDate" value="${esc(g?.date || today())}"></div><div><label for="mTime">Start time</label><input type="time" id="mTime" value="${esc(g?.time || '')}"></div></div>
   <div class="grid"><div><label for="mRink">Rink</label><select id="mRink">${opt('', 'Choose a rink')}${[...new Set([...(cfg.rinks || []), ...(g?.rink ? [g.rink] : [])])].map(r => opt(r, r, r === g?.rink)).join('')}</select></div><div><label for="mNo">Game number (optional)</label><input id="mNo" value="${esc(g?.gameNo || '')}"></div></div>
   <label class="row" style="font-weight:500"><input type="checkbox" id="mCounts" class="chk" ${g?.counts === false ? '' : 'checked'}> Counts toward standings</label>
@@ -689,20 +706,40 @@ function gameModal(g) {
     async () => {
       const err = m => { $('#fErr').textContent = m; return false; };
       const h = teams[$('#mHome').value], a = teams[$('#mAway').value];
-      if (sched && (!h || !a)) return err('Choose both teams.'); if (sched && h.id === a.id) return err('A team cannot play itself.');
+      if (teamsOk && (!h || !a)) return err('Choose both teams.'); if (teamsOk && h.id === a.id) return err('A team cannot play itself.');
+      const teamsChanged = g && teamsOk && (h.id !== g.homeId || a.id !== g.awayId);
       if (!$('#mDate').value) return err('Choose the date.'); if (!$('#mRink').value) return err('Choose the rink.');
       const f = { date: $('#mDate').value, time: $('#mTime').value, rink: $('#mRink').value, gameNo: $('#mNo').value.trim(), counts: $('#mCounts').checked };
       if (!g) { try { await insertGames([newGameData(h, a, f)]); } catch (e) { return err(errText(e)); } toast('Game scheduled.'); }
       else {
         const d = { ...g }; delete d.id; delete d.code; delete d.status; Object.assign(d, f);
-        if (sched) Object.assign(d, { division: h.division, homeId: h.id, awayId: a.id, homeName: h.name, awayName: a.name, homeDiv: h.division, awayDiv: a.division, homeCoach: h.coach || '', awayCoach: a.coach || '' });
+        if (fin && teamsChanged && keepWithTeam()) { swapSides(d); }
+        if (teamsOk) Object.assign(d, { division: h.division, homeId: h.id, awayId: a.id, homeName: h.name, awayName: a.name, homeDiv: h.division, awayDiv: a.division, homeCoach: h.coach || '', awayCoach: a.coach || '' });
         try { chk(await sb.from('games').update({ data: d, updated_at: new Date().toISOString() }).eq('id', g.id)); } catch (e) { return err(errText(e)); }
         games[g.id] = { ...d, id: g.id, code: g.code, status: g.status };
+        if (fin && teamsChanged && keepWithTeam()) { // the coaches' signatures follow their teams too
+          try { const s = chk(await sb.from('signatures').select('data').eq('game_id', g.id).maybeSingle()); if (s?.data) { const sd = { ...s.data, home: s.data.away, away: s.data.home }; Object.keys(sd).forEach(k => sd[k] === undefined && delete sd[k]); chk(await sb.from('signatures').update({ data: sd }).eq('game_id', g.id)); } } catch (e) { toast('Teams saved, but the coach signatures could not be switched: ' + errText(e)); }
+        }
+        if (teamsChanged) toast(fin ? 'Teams updated. Standings now use the corrected game.' : 'Game saved.');
       }
       loadBoard(); renderSchedule();
     }, g ? 'Save' : 'Schedule game');
   const fillTeams = () => { const all = $('#mAll').checked, d = $('#mDiv').value; ['#mHome', '#mAway'].forEach(s => { const v = $(s).value; $(s).innerHTML = opt('', 'Choose a team') + (all ? teamsIn('') : teamsIn(d)).map(t => opt(t.id, all ? t.name + ' (' + t.division + ')' : t.name)).join(''); $(s).value = v; }); };
   $('#mDiv').onchange = fillTeams; $('#mAll').onchange = fillTeams;
+  function keepWithTeam() { const h = $('#mHome').value, a = $('#mAway').value; const r = document.querySelector('input[name="mKeep"]:checked'); return h === g.awayId && a === g.homeId ? (r ? r.value === 'team' : true) : false; }
+  function prevTxt() {
+    const h = teams[$('#mHome').value], a = teams[$('#mAway').value]; if (!h || !a) return '';
+    const s = score(g), flip = keepWithTeam(); const hs = flip ? s.away : s.home, as = flip ? s.home : s.away;
+    return `${a.name} ${as}, ${h.name} ${hs} (${h.name} at home)`;
+  }
+  const showPrev = () => {
+    if (!fin) return; const swap = $('#mHome').value === g.awayId && $('#mAway').value === g.homeId, changed = $('#mHome').value !== g.homeId || $('#mAway').value !== g.awayId;
+    $('#mScoreW').classList.toggle('hide', !swap);
+    $('#mPrev').innerHTML = changed && prevTxt() ? `After saving: <b>${esc(prevTxt())}</b>` + (swap ? '' : '<br><span class="muted">The goals and penalties stay with the home and visitor sides.</span>') : '';
+  };
+  if (fin) { ['#mHome', '#mAway'].forEach(s => $(s).addEventListener('change', showPrev)); document.querySelectorAll('input[name="mKeep"]').forEach(r => r.onchange = showPrev);
+    if (!teams[g.homeId] || !teams[g.awayId]) { $('#mAll').checked = true; fillTeams(); } }
+  const sw = $('#mSwap'); if (sw && fin) sw.onclick = () => { const hv = $('#mHome').value; if ([...$('#mHome').options].every(o => o.value !== $('#mAway').value) || [...$('#mAway').options].every(o => o.value !== hv)) { $('#mAll').checked = true; fillTeams(); } $('#mHome').value = $('#mAway').value; $('#mAway').value = hv; showPrev(); };
   const del = $('#mDel'); if (del) del.onclick = async () => { closeModal(false); if (!await confirmBox(`Delete the ${g.awayName} at ${g.homeName} game on ${fmtDate(g.date)}?`, 'Delete game')) return; if (await enqueue('g' + g.id, async () => chk(await sb.from('games').delete().eq('id', g.id)))) { delete games[g.id]; loadBoard(); renderSchedule(); } };
 }
 
