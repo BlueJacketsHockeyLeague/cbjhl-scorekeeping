@@ -173,7 +173,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <a href="#scores" class="brand" aria-label="Blue Jackets Hockey League home"><img src="img/logo-shield.png" alt="Blue Jackets Hockey League" width="72" height="72"></a>
     <h1><a href="#scores">Blue Jackets Hockey League Scorekeeper</a><span id="seasonLbl">Scores, standings and game sheets</span></h1>
     <nav id="nav">
-      <a href="#scores">Scores</a><a href="#standings">Standings</a>
+      <a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#scorekeeper">Score a game</a>
       <a href="#schedule" class="adm hide">Schedule</a><a href="#penalties" class="adm hide">Penalties</a><a href="#reports" class="adm hide">Reports</a><a href="#setup" class="adm hide">Setup</a>
       <span id="role" class="hide"></span>
       <a href="#signin" id="btnSignin">Admin sign in</a>
@@ -186,14 +186,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <main class="wrap">
 
 <section id="v-scores" class="hide">
-  <div class="hero">
-    <form class="codebox" id="codeForm">
-      <div><h2 style="margin-bottom:6px">Scorekeeper</h2><p>Enter the game code from your calendar event to open that game's sheet.</p></div>
-      <div><label for="codeIn" style="color:#fff">Game code</label><div class="row"><input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game Code" style="flex:1 1 180px"><button class="btn red" type="submit">Open game</button></div><p id="codeMsg" class="small" style="margin-top:6px"></p><p class="small" style="margin:6px 0 0"><a href="#help" style="color:#fff">How to score a game</a></p></div>
-    </form>
-    <div><h3>Live now</h3><div id="liveList"></div></div>
-  </div>
-  <div id="myGame" class="hide" style="margin-bottom:24px"></div>
+  <div style="margin-bottom:28px"><h3>Live now</h3><div id="liveList"></div></div>
   <div class="card flt" style="align-items:end">
     <div><label for="gDivF">Division</label><select id="gDivF"></select></div>
     <div><label for="gTeamF">Team</label><select id="gTeamF"></select></div>
@@ -203,6 +196,17 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <div id="upList" style="margin-bottom:28px"></div>
   <h2 id="finH">Completed games</h2>
   <div id="finList"></div>
+</section>
+
+<section id="v-scorekeeper" class="hide">
+  <div style="max-width:720px;margin:0 auto">
+    <form class="codebox" id="codeForm" style="margin-bottom:20px">
+      <div><h2 style="margin-bottom:6px">Score a game</h2><p>For scorekeepers. Enter the game code from your team's calendar event to open that game's sheet.</p></div>
+      <div><label for="codeIn" style="color:#fff">Game code</label><div class="row"><input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game Code" style="flex:1 1 180px"><button class="btn red" type="submit">Open game</button></div><p id="codeMsg" class="small" style="margin-top:6px"></p><p class="small" style="margin:6px 0 0"><a href="#help" style="color:#fff">How to score a game</a></p></div>
+    </form>
+    <div id="myGame" class="hide" style="margin-bottom:20px"></div>
+    <p class="small muted" style="margin:0">Only the scorekeeper for a game should have its code. Codes are in the calendar event for each game. Just want to follow along? <a href="#scores">See live scores</a>.</p>
+  </div>
 </section>
 
 <section id="v-standings" class="hide">
@@ -217,7 +221,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <p class="muted" style="margin-top:0">The home team provides the scorekeeper. You need a phone, tablet or laptop with internet, and the game code from the calendar event.</p>
   <ol class="steps">
     <li><h3>Open your game</h3>
-      <p>Go to the Scores page and enter the <b>game code</b> from the calendar event (for example <code>NAEA-1215-10</code>), then tap <b>Open game</b>. Capitals and dashes don't matter. You can also open the scoresheet link in the event.</p>
+      <p>Go to the <b>Score a game</b> tab and enter the <b>game code</b> from the calendar event (for example <code>NAEA-1215-10</code>), then tap <b>Open game</b>. Capitals and dashes don't matter. You can also open the scoresheet link in the event.</p>
       <p>Check the teams, date, time and rink at the top. If it's the wrong game, don't start it: go back and check the code.</p></li>
     <li><h3>Set the lineups before puck drop</h3>
       <ul>
@@ -260,7 +264,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <div><label for="siEmail">Email</label><input id="siEmail" type="email" autocomplete="username" required></div>
     <div style="margin-top:12px"><label for="siPass">Password</label><input id="siPass" type="password" autocomplete="current-password" required></div>
     <div class="row" style="margin-top:16px"><button class="btn navy" type="submit" id="siGo">Sign in</button><span id="siMsg" class="small" style="color:var(--redink)"></span></div>
-    <p class="small muted">Scorekeepers don't sign in; they use the game code on the Scores page.</p>
+    <p class="small muted">Scorekeepers don't sign in; they use the game code on the Score a game tab.</p>
   </form>
 </section>
 
@@ -315,7 +319,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   </div>
   <div class="vhead"><h2 style="margin:0">Schedule and game codes</h2>
     <div class="row"><button class="btn" id="schCsv">Export codes CSV</button><button class="btn red" id="schNew">Schedule a game</button></div></div>
-  <p class="muted small" style="margin-top:0">Each game gets its own code. Put the code, or the game link, in the calendar event; the scorekeeper enters it on the Scores page.</p>
+  <p class="muted small" style="margin-top:0">Each game gets its own code. Put the code, or the game link, in the calendar event; the scorekeeper enters it on the Score a game tab.</p>
   <div class="card flt">
     <div><label for="schDiv">Division</label><select id="schDiv"></select></div>
     <div><label for="schSt">Status</label><select id="schSt"><option value="">All</option><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="final">Final</option></select></div>
@@ -404,8 +408,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612151229"></script>
+<script src="config.js?v=202612151231"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612151229"></script>
+<script src="app.js?v=202612151231"></script>
 </body>
 </html>

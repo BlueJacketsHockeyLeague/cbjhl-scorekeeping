@@ -3,7 +3,7 @@
 A web scoresheet for the Blue Jackets Hockey League. Families see live scores and standings, scorekeepers score a game with the game code from their calendar event, and league admins manage the schedule, rosters and penalty reports.
 
 - **Public:** Scores and Standings. No login needed.
-- **Scorekeepers:** enter the game code on the Scores page, or open the game link. The code opens only that one game. Scorekeepers set the lineup, record goals and penalties, and collect the coach and referee signatures. Once the game is finalized, it's locked.
+- **Scorekeepers:** enter the game code on the Score a game tab, or open the game link. The code opens only that one game. Scorekeepers set the lineup, record goals and penalties, and collect the coach and referee signatures. Once the game is finalized, it's locked.
 - **Admins:** sign in with email and password. Admins get Schedule (games and codes), Penalties (report and CSV exports) and Setup (divisions, rinks, teams and rosters).
 
 The site is plain HTML and JavaScript hosted on GitHub Pages. Data and logins live in [Supabase](https://supabase.com). Database rules in `supabase/schema.sql` enforce who can do what, so the page code holds no secrets.
@@ -40,7 +40,7 @@ The site is plain HTML and JavaScript hosted on GitHub Pages. Data and logins li
 4. Click **Export codes CSV** to get every game's code and direct link for the calendar events.
 
 ## Game day
-- The scorekeeper opens the link from the calendar event, or enters the code on the Scores page.
+- The scorekeeper opens the link from the calendar event, or enters the code on the Score a game tab.
 - **Lineups:** untick scratched players and change numbers for loaner jerseys. Subs need the "league-approved subs" box ticked first, and are flagged on the game sheet. CIHC players can be added directly.
 - **Scoring:** goals record the period and time left on the clock. Penalties record the player, infraction, penalty type, period and time.
 - **Finishing:** the home coach, visiting coach and referee each sign, then **Finalize** locks the sheet and posts it to the standings.

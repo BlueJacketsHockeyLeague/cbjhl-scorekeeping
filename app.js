@@ -172,10 +172,10 @@ $('#codeForm').addEventListener('submit', async e => {
 const ADMIN_VIEWS = ['schedule', 'penalties', 'reports', 'setup'];
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'scores';
-  if (h.startsWith('code-')) { const c = h.slice(5); history.replaceState(null, '', '#scores'); view = 'scores'; render(); if (sb) openCode(c).catch(e => { $('#codeMsg').textContent = errText(e); }); return; }
+  if (h.startsWith('code-')) { const c = h.slice(5); history.replaceState(null, '', '#scorekeeper'); view = 'scorekeeper'; render(); if (sb) openCode(c).catch(e => { $('#codeMsg').textContent = errText(e); }); return; }
   let v = h, a = '';
   if (h.startsWith('game-')) { v = 'game'; a = h.slice(5); }
-  if (!['scores', 'standings', 'signin', 'game', 'help', ...ADMIN_VIEWS].includes(v)) v = 'scores';
+  if (!['scores', 'standings', 'scorekeeper', 'signin', 'game', 'help', ...ADMIN_VIEWS].includes(v)) v = 'scores';
   view = v; arg = a; render();
 }
 const G = () => (isAdmin && games[arg]) ? games[arg] : (sk && sk.id === arg) ? sk.game : null;
@@ -190,11 +190,12 @@ function render() {
   if (view === 'signin' && isAdmin) { location.replace('#schedule'); return; }
   if (view === 'game') { const g = G(); sec = g ? (g.status === 'scheduled' ? 'lineup' : 'game') : 'public'; }
   $$('main>section').forEach(s => s.classList.toggle('hide', s.id !== 'v-' + sec));
-  const cur = view === 'game' ? (isAdmin ? 'schedule' : 'scores') : view;
+  const cur = view === 'game' ? (isAdmin ? 'schedule' : sk && sk.id === arg ? 'scorekeeper' : 'scores') : view;
   $$('#nav a').forEach(x => x.toggleAttribute('aria-current', x.getAttribute('href') === '#' + cur));
   const key = sec + '|' + arg, enter = key !== lastKey; lastKey = key;
   if (sec === 'scores') renderScores();
   if (sec === 'standings') renderStandings();
+  if (sec === 'scorekeeper') renderKeep();
   if (sec === 'help') { const hb = $('#helpBack'); hb.classList.toggle('hide', !sk); if (sk) { hb.setAttribute('href', '#game-' + sk.id); hb.textContent = 'Back to my game'; } }
   if (sec === 'public') renderPublic();
   if (sec === 'lineup') { if (enter) buildLineup(); renderNewRosters(); }
@@ -233,6 +234,8 @@ function renderScores() {
   $('#upList').innerHTML = up.length ? `<div class="gcards">${up.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? 'No upcoming games for this selection.' : 'No upcoming games posted.') : 'Loading…'}</div>`;
   const fin = all.filter(g => g.status === 'final' && match(g)).sort((a, b) => gameDate(b).localeCompare(gameDate(a)));
   $('#finList').innerHTML = fin.length ? `<div class="gcards">${fin.map(gcard).join('')}</div>` : `<div class="empty">${ld ? (filt ? 'No completed games for this selection.' : 'No completed games yet.') : 'Loading…'}</div>`;
+}
+function renderKeep() {
   const mg = $('#myGame');
   if (sk && !isAdmin) { const g = sk.game; mg.classList.remove('hide'); mg.innerHTML = `<div class="card row" style="justify-content:space-between"><div><b>Your game:</b> ${esc(g.awayName)} at ${esc(g.homeName)} · ${esc(fmtDate(g.date))} · ${esc(g.status === 'final' ? 'Final' : g.status === 'live' ? 'In progress' : 'Not started')}</div><div class="row"><a class="btn red" href="#game-${esc(g.id)}">${g.status === 'final' ? 'View sheet' : 'Continue'}</a><button class="btn" id="skForget" type="button">Close this game</button></div></div>`; $('#skForget').onclick = forgetCode; }
   else mg.classList.add('hide');
@@ -249,7 +252,7 @@ function renderPublic() {
   const imp = isImported(g) || s.capped || isForfeit(g), row = t => `<tr><td>${esc(side(g, t))}</td>${PERIODS.map(p => `<td class="n">${imp ? '–' : (g.goals || []).filter(x => x.team === t && x.period === p).length}</td>`).join('')}<td class="n"><b>${s[t]}</b></td><td class="n">${pimOf(g, t)}</td></tr>`;
   const goals = [...(g.goals || [])].sort(evSort);
   $('#pubOut').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor (white)</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${sched ? '–' : s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : sched ? 'Scheduled' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home (blue)</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${sched ? '–' : s.home}</div></div></div><div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}</div></div>
-  ${sched ? '<p class="muted sec">This game has not started yet. Scorekeepers: enter your game code on the Scores page.</p>' : `<div class="two sec"><div class="card"><h3>Box score</h3><div class="scroll"><table><thead><tr><th>Team</th>${PERIODS.map(p => `<th class="n">${PLBL[p]}</th>`).join('')}<th class="n">Total</th><th class="n">PIM</th></tr></thead><tbody>${row('away')}${row('home')}</tbody></table></div></div>
+  ${sched ? '<p class="muted sec">This game has not started yet. Scorekeepers: enter your game code on the <a href="#scorekeeper">Score a game</a> tab.</p>' : `<div class="two sec"><div class="card"><h3>Box score</h3><div class="scroll"><table><thead><tr><th>Team</th>${PERIODS.map(p => `<th class="n">${PLBL[p]}</th>`).join('')}<th class="n">Total</th><th class="n">PIM</th></tr></thead><tbody>${row('away')}${row('home')}</tbody></table></div></div>
   <div class="card"><h3>Goals</h3>${isForfeit(g) ? '<p class="muted">Forfeit: recorded as a 1–0 result.</p>' : s.capped ? `<p class="muted">League rule: scores are shown with a goal difference of no more than ${MAX_DIFF}.</p>` : isImported(g) ? '<p class="muted">Final score imported from the paper scoresheet.</p>' : goals.length ? goals.map(x => `<div class="ev" style="grid-template-columns:64px minmax(0,1fr)"><div class="t">${esc(PLBL[x.period] || x.period)}<br><span class="muted" style="font-size:16px">${esc(x.clock)}</span></div><div><span class="k g">Goal</span> · <b>${esc(side(g, x.team))}</b></div></div>`).join('') : '<p class="muted">No goals yet.</p>'}</div></div>`}`;
 }
 
@@ -305,7 +308,7 @@ function buildLineup() {
   nG = { home: new Set(), away: new Set() }; ['home', 'away'].forEach(s => ((teamOf(g, s) || {}).roster || []).forEach(p => { if (/^g$/i.test(p.pos || '')) nG[s].add(p.id); }));
   $('#nRef1').value = (g.refs || [])[0] || ''; $('#nRef2').value = (g.refs || [])[1] || ''; $('#nMsg').textContent = '';
   try { $('#nSk').value = g.scorekeeper || localStorage.getItem('sk-name') || ''; } catch { $('#nSk').value = g.scorekeeper || ''; }
-  $('#luBack').setAttribute('href', isAdmin ? '#schedule' : '#scores');
+  $('#luBack').setAttribute('href', isAdmin ? '#schedule' : '#scorekeeper');
   $('#luHead').innerHTML = `<div class="sb" style="padding:14px"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor (white)</div><div class="nm">${esc(g.awayName)}</div></div><div class="sbmid">at</div><div class="sbteam"><div class="sd">Home (blue)</div><div class="nm">${esc(g.homeName)}</div></div></div><div class="sbinfo">${esc(g.division)} · ${esc(fmtDate(g.date))}${g.time ? ' · ' + esc(fmtTime(g.time)) : ''} · ${esc(g.rink)}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''}${g.counts === false ? ' · Exhibition' : ''}</div></div>`;
 }
 function renderNewRosters() {
@@ -360,7 +363,7 @@ $('#newForm').addEventListener('submit', async e => {
 /* ---------- game sheet ---------- */
 function enterGame() {
   $('#gSign').innerHTML = ''; $('#gSign').dataset.for = ''; sigs = {};
-  $('#gBack').setAttribute('href', isAdmin ? '#schedule' : '#scores'); $('#gBack').textContent = isAdmin ? '← Schedule' : '← Scores';
+  $('#gBack').setAttribute('href', isAdmin ? '#schedule' : '#scorekeeper'); $('#gBack').textContent = isAdmin ? '← Schedule' : '← Score a game';
   const id = arg;
   skHolder = false; lastSnap = ''; pollStatus = '';
   if (isAdmin && games[id]) pollGame(false);
