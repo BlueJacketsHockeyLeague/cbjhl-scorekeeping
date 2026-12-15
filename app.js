@@ -993,7 +993,7 @@ function teamGames(gs) {
     const lu = g.lineups?.[s] || []; if (!lu.length) return;
     const own = lu.filter(p => !p.sub && !p.added), scr = g.scratches?.[s] || [], co = g.coaches?.[s];
     out.push({ g, s, teamId: g[s + 'Id'], div: teams[g[s + 'Id']]?.division || g[s + 'Div'] || g.division, roster: own.length + scr.length, played: own.length, subs: lu.filter(p => p.sub).length,
-      ids: new Set(own.map(p => p.id)), scrIds: new Set(scr.map(p => p.id)), coIn: co ? co.present.length : null, coAll: co ? co.present.length + co.absent.length : null, coPresent: co ? co.present : null });
+      ids: new Set(own.map(p => p.id)), gkIds: new Set(own.filter(p => p.goalie).map(p => p.id)), gk: lu.filter(p => p.goalie).length, subGk: lu.filter(p => p.goalie && p.sub).length, gkNames: lu.filter(p => p.goalie).map(p => p.sub ? 'sub:' + (p.fromId || '') + ':' + (p.rosterId || p.name) : p.id), scrIds: new Set(scr.map(p => p.id)), coIn: co ? co.present.length : null, coAll: co ? co.present.length + co.absent.length : null, coPresent: co ? co.present : null });
   }));
   return out;
 }
@@ -1009,12 +1009,28 @@ function partRows() {
     rows.push({ ...partRow(age + 'U total', tg.filter(x => ageOf(x.div) === age)), age: true });
     divs.filter(d => ageOf(d) === age).forEach(d => rows.push(partRow(d, tg.filter(x => x.div === d))));
   });
-  return { rows, all: partRow('All divisions', tg), tg };
+  const gk = [];
+  [...new Set(divs.map(ageOf))].forEach(age => {
+    gk.push({ ...gkRow(age + 'U total', tg.filter(x => ageOf(x.div) === age)), age: true });
+    divs.filter(d => ageOf(d) === age).forEach(d => gk.push(gkRow(d, tg.filter(x => x.div === d))));
+  });
+  return { rows, all: partRow('All divisions', tg), tg, gk, gkAll: gkRow('All divisions', tg) };
 }
+function gkRow(label, list) {
+  const n = list.length, teamsSeen = {};
+  list.forEach(x => { const s = teamsSeen[x.teamId] || (teamsSeen[x.teamId] = new Set()); x.gkNames.forEach(k => s.add(k)); });
+  const tc = Object.values(teamsSeen);
+  return { label, n, avg: n ? list.reduce((a, x) => a + x.gk, 0) / n : 0, none: list.filter(x => !x.gk).length, one: list.filter(x => x.gk === 1).length, two: list.filter(x => x.gk >= 2).length,
+    subGk: list.filter(x => x.subGk).length, diff: tc.length ? tc.reduce((a, s) => a + s.size, 0) / tc.length : 0 };
+}
+const cntPct = (v, r) => r.n ? `${v} <span class="muted small">(${Math.round(100 * v / r.n)}%)</span>` : '–';
+const GK_COLS = [['n', 'Team games recorded', v => v], ['avg', 'Avg goalies marked', f1], ['none', 'No goalie marked', cntPct], ['one', 'One goalie', cntPct], ['two', 'Two or more goalies', cntPct], ['subGk', 'Sub in goal', cntPct], ['diff', 'Different goalies per team', f1]];
 const PART_COLS = [['n', 'Team games recorded', v => v], ['roster', 'Avg roster size', f1], ['played', 'Avg rostered players playing', f1], ['pct', '% of roster playing', v => v === null ? '–' : Math.round(v * 100) + '%'], ['full', 'Full-roster games', v => v], ['subs', 'Avg subs per game', f1], ['coPct', '% of coaches at games', v => v === null ? '–' : Math.round(v * 100) + '%']];
 function renderPart() {
   if (!loaded.admin) return;
-  const { rows, all } = partRows();
+  const { rows, all, gk, gkAll } = partRows();
+  const tbl = (rs, tot, cols) => `<div class="card scroll"><table class="rep"><thead><tr><th>Division</th>${cols.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rs, tot].map((r, i) => `<tr${i === rs.length ? ' class="tot"' : r.age ? ' class="age"' : ''}><td>${esc(r.label)}</td>${cols.map(([k, , f]) => `<td class="n"${k === 'none' && r[k] && !r.age && i !== rs.length ? ' style="color:var(--redink);font-weight:700"' : ''}>${f(r[k], r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('#rGk').innerHTML = !gkAll.n ? '<div class="empty">No games with lineups in this date range yet.</div>' : tbl(gk, gkAll, GK_COLS) + '<p class="small muted">Red marks divisions where some games had no goalie marked. "Sub in goal" counts games where a league-approved sub was marked as a goalie. "Different goalies per team" is how many players each team has marked in goal, on average.</p>';
   $('#rPart').innerHTML = !all.n ? '<div class="empty">No games with lineups in this date range yet. Participation is recorded once games are scored in the app.</div>'
     : `<div class="card scroll"><table class="rep"><thead><tr><th>Division</th>${PART_COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rows, all].map((r, i) => `<tr${i === rows.length ? ' class="tot"' : r.age ? ' class="age"' : ''}><td>${esc(r.label)}</td>${PART_COLS.map(([k, , f]) => `<td class="n">${f(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   renderPlayers();
@@ -1025,23 +1041,25 @@ function renderPlayers() {
   const t = teams[ts.value]; if (!t) { $('#rPl').innerHTML = '<div class="empty">Choose a team to see each player\'s and coach\'s games.</div>'; return; }
   const r = teamDetail(t);
   if (!r.n) { $('#rPl').innerHTML = `<div class="empty">No games with lineups for ${esc(t.name)} in this date range yet.</div>`; return; }
-  $('#rPl').innerHTML = `<p class="small muted" style="margin:0 0 8px">${esc(t.name)} · ${r.n} game${r.n === 1 ? '' : 's'} with a recorded lineup.</p>
-  <div class="two"><div class="card scroll"><h3>Players</h3><table class="rep"><thead><tr><th>Player</th><th class="n">Games played</th><th class="n">Scratched</th><th class="n">% of games</th><th class="n">Subbed for other teams</th></tr></thead><tbody>${r.players.map(p => `<tr><td>${esc(plabel(p))}</td><td class="n">${p.gp} of ${r.n}</td><td class="n">${p.scr}</td><td class="n"${p.gp / r.n < 0.5 ? ' style="color:var(--redink);font-weight:700"' : ''}>${pctF(p.gp, r.n)}</td><td class="n">${p.subFor || ''}</td></tr>`).join('')}</tbody></table></div>
+  $('#rPl').innerHTML = `<p class="small muted" style="margin:0 0 8px">${esc(t.name)} · ${r.n} game${r.n === 1 ? '' : 's'} with a recorded lineup · Goalies: ${r.players.filter(p => p.gkG).length} player${r.players.filter(p => p.gkG).length === 1 ? '' : 's'} used in goal${r.gks.none ? ` · <b style="color:var(--redink)">no goalie marked in ${r.gks.none} game${r.gks.none === 1 ? '' : 's'}</b>` : ''}${r.gks.two ? ` · two or more goalies in ${r.gks.two}` : ''}${r.gks.sub ? ` · sub in goal in ${r.gks.sub}` : ''}.</p>
+  <div class="two"><div class="card scroll"><h3>Players</h3><table class="rep"><thead><tr><th>Player</th><th class="n">Games played</th><th class="n">Scratched</th><th class="n">% of games</th><th class="n">In goal</th><th class="n">Subbed for other teams</th></tr></thead><tbody>${r.players.map(p => `<tr><td>${esc(plabel(p))}</td><td class="n">${p.gp} of ${r.n}</td><td class="n">${p.scr}</td><td class="n"${p.gp / r.n < 0.5 ? ' style="color:var(--redink);font-weight:700"' : ''}>${pctF(p.gp, r.n)}</td><td class="n">${p.gkG || ''}</td><td class="n">${p.subFor || ''}</td></tr>`).join('')}</tbody></table></div>
   <div class="card scroll"><h3>Coaches</h3>${r.coN ? `<table class="rep"><thead><tr><th>Coach</th><th class="n">Games at</th><th class="n">% of games</th></tr></thead><tbody>${r.coaches.map(c => `<tr><td>${esc(c.name)}</td><td class="n">${c.gp} of ${r.coN}</td><td class="n">${pctF(c.gp, r.coN)}</td></tr>`).join('')}</tbody></table>${r.coN < r.n ? `<p class="small muted">Coach attendance was recorded for ${r.coN} of ${r.n} games.</p>` : ''}` : '<p class="small muted">No coach attendance recorded yet for this team.</p>'}</div></div>
   <p class="small muted">Red marks players in fewer than half of the team's games. "Subbed for other teams" counts games this player was a league-approved sub for another team.</p>`;
 }
 function teamDetail(t) {
   const all = partGames(), mine = teamGames(all).filter(x => x.teamId === t.id), n = mine.length;
   const subFor = {}; all.forEach(g => ['home', 'away'].forEach(s => (g.lineups?.[s] || []).forEach(p => { if (p.sub && p.fromId === t.id && p.rosterId) subFor[p.rosterId] = (subFor[p.rosterId] || 0) + 1; })));
-  const players = [...(t.roster || [])].sort(byNum).map(p => ({ ...p, gp: mine.filter(x => x.ids.has(p.id)).length, scr: mine.filter(x => x.scrIds.has(p.id)).length, subFor: subFor[p.id] || 0 }));
+  const players = [...(t.roster || [])].sort(byNum).map(p => ({ ...p, gp: mine.filter(x => x.ids.has(p.id)).length, gkG: mine.filter(x => x.gkIds.has(p.id)).length, scr: mine.filter(x => x.scrIds.has(p.id)).length, subFor: subFor[p.id] || 0 }));
   const wc = mine.filter(x => x.coPresent), names = [...new Set([...splitCoaches(t.coach), ...wc.flatMap(x => x.coPresent)])];
-  return { n, players, coN: wc.length, coaches: names.map(name => ({ name, gp: wc.filter(x => x.coPresent.includes(name)).length })) };
+  const gks = { none: mine.filter(x => !x.gk).length, two: mine.filter(x => x.gk >= 2).length, sub: mine.filter(x => x.subGk).length };
+  return { n, players, gks, coN: wc.length, coaches: names.map(name => ({ name, gp: wc.filter(x => x.coPresent.includes(name)).length })) };
 }
 $('#rpDiv').onchange = () => { $('#rpTeam').value = ''; renderPlayers(); };
 $('#rpTeam').onchange = renderPlayers;
-$('#rpCsv').onclick = () => { const { rows, all } = partRows(); download('Participation.csv', toCsv([['Division', ...PART_COLS.map(([, l]) => l)], ...[...rows, all].map(r => [r.label, ...PART_COLS.map(([k, , f]) => f(r[k]))])])); };
+$('#rpCsv').onclick = () => { const { rows, all, gk, gkAll } = partRows(); const plain = v => typeof v === 'number' ? v : String(v).replace(/<[^>]+>/g, '');
+  download('Participation.csv', toCsv([['Division', ...PART_COLS.map(([, l]) => l)], ...[...rows, all].map(r => [r.label, ...PART_COLS.map(([k, , f]) => f(r[k]))]), [], ['Goalies'], ['Division', ...GK_COLS.map(([, l]) => l)], ...[...gk, gkAll].map(r => [r.label, ...GK_COLS.map(([k]) => k === 'avg' || k === 'diff' ? f1(r[k]) : r[k])])])); };
 $('#rpTCsv').onclick = () => { const t = teams[$('#rpTeam').value]; if (!t) { toast('Choose a team first.'); return; } const r = teamDetail(t);
-  download(`Participation ${t.name}.csv`, toCsv([['Type', 'Number', 'Name', 'Games', 'Out of', 'Percent', 'Scratched', 'Subbed for other teams'], ...r.players.map(p => ['Player', p.num || '', p.name, p.gp, r.n, pctF(p.gp, r.n), p.scr, p.subFor]), ...r.coaches.map(c => ['Coach', '', c.name, c.gp, r.coN, pctF(c.gp, r.coN), '', ''])])); };
+  download(`Participation ${t.name}.csv`, toCsv([['Type', 'Number', 'Name', 'Games', 'Out of', 'Percent', 'Scratched', 'In goal', 'Subbed for other teams'], ...r.players.map(p => ['Player', p.num || '', p.name, p.gp, r.n, pctF(p.gp, r.n), p.scr, p.gkG, p.subFor]), ...r.coaches.map(c => ['Coach', '', c.name, c.gp, r.coN, pctF(c.gp, r.coN), '', '', ''])])); };
 // "Clear filters" on every page that has filters. The button is greyed out when nothing is filtered.
 function clearFilters(btn, ids, after) {
   const els = ids.map(s => $(s)); const blank = e => e.type === 'checkbox' ? !e.checked : !e.value;
