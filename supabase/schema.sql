@@ -306,20 +306,44 @@ end $$;
 -- The old whole-list save is replaced by sk_event / sk_period.
 drop function if exists public.sk_update(text, jsonb);
 
--- Admin: same one-at-a-time saving, so an admin and a scorekeeper can't overwrite each other.
-create or replace function public.admin_event(p_id text, p_kind text, p_event jsonb, p_delete boolean) returns void
+-- Admin: same rules as scorekeepers. Only the scoring device can save; an admin takes over like anyone else.
+drop function if exists public.admin_event(text, text, jsonb, boolean);
+drop function if exists public.admin_period(text, text);
+
+create or replace function public.admin_claim(p_id text, p_device text, p_force boolean) returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare g public.games;
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
-  perform public._apply_event(p_id, p_kind, p_event, p_delete);
+  select * into g from public.games where id = p_id;
+  if g.id is null then raise exception 'Game not found.'; end if;
+  if g.status = 'live' and (p_force or public._lock_ok(g, p_device)) then perform public._set_lock(g.id, p_device); return jsonb_build_object('holder', true); end if;
+  return jsonb_build_object('holder', g.status = 'live' and public._lock_ok(g, p_device), 'lock', g.data->'lock');
 end $$;
 
-create or replace function public.admin_period(p_id text, p_period text) returns void
+create or replace function public.admin_event(p_id text, p_kind text, p_event jsonb, p_delete boolean, p_device text) returns void
 language plpgsql security definer set search_path = public as $$
+declare g public.games;
+begin
+  if not public.is_admin() then raise exception 'Admins only.'; end if;
+  select * into g from public.games where id = p_id for update;
+  if g.status <> 'live' then raise exception 'This game is not in progress.'; end if;
+  if not public._lock_ok(g, p_device) then raise exception 'This game is being scored on another device.'; end if;
+  perform public._apply_event(p_id, p_kind, p_event, p_delete);
+  perform public._set_lock(p_id, p_device);
+end $$;
+
+create or replace function public.admin_period(p_id text, p_period text, p_device text) returns void
+language plpgsql security definer set search_path = public as $$
+declare g public.games;
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
   if p_period not in ('1', '2', '3') then raise exception 'Unknown period.'; end if;
+  select * into g from public.games where id = p_id for update;
+  if g.status <> 'live' then raise exception 'This game is not in progress.'; end if;
+  if not public._lock_ok(g, p_device) then raise exception 'This game is being scored on another device.'; end if;
   update public.games set data = jsonb_set(data, '{period}', to_jsonb(p_period)), updated_at = now() where id = p_id;
+  perform public._set_lock(p_id, p_device);
 end $$;
 
 revoke all on function public._lock_ok(public.games, text) from public, anon, authenticated;
@@ -331,8 +355,12 @@ grant execute on function public.sk_period(text, text, text) to anon, authentica
 grant execute on function public.sk_start(text, jsonb, text) to anon, authenticated;
 grant execute on function public.sk_finalize(text, text) to anon, authenticated;
 grant execute on function public.sk_reset(text, text) to anon, authenticated;
-grant execute on function public.admin_event(text, text, jsonb, boolean) to authenticated;
-grant execute on function public.admin_period(text, text) to authenticated;
+revoke all on function public.admin_claim(text, text, boolean) from public, anon;
+revoke all on function public.admin_event(text, text, jsonb, boolean, text) from public, anon;
+revoke all on function public.admin_period(text, text, text) from public, anon;
+grant execute on function public.admin_claim(text, text, boolean) to authenticated;
+grant execute on function public.admin_event(text, text, jsonb, boolean, text) to authenticated;
+grant execute on function public.admin_period(text, text, text) to authenticated;
 
 -- ---------- Starting settings (edit later on the Setup page) ----------
 insert into public.config (id, data) values (1, '{

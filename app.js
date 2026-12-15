@@ -145,6 +145,7 @@ async function checkAdmin(session) {
 /* ---------- scorekeeper code ---------- */
 async function openCode(code, quiet) {
   const r = chk(await sb.rpc('sk_open', { p_code: normCode(code) }));
+  skHolder = false;
   sk = { code: r.code, id: r.id, game: { ...r.game, id: r.id, code: r.code, status: r.status },
     homeTeam: r.homeTeam ? normTeam(r.game.homeId, r.homeTeam) : null, awayTeam: r.awayTeam ? normTeam(r.game.awayId, r.awayTeam) : null, sigs: r.signatures || {} };
   try { localStorage.setItem('sk-code', r.code); } catch {}
@@ -350,7 +351,7 @@ $('#newForm').addEventListener('submit', async e => {
   const payload = { refs: [$('#nRef1').value.trim(), $('#nRef2').value.trim()].filter(Boolean), scorekeeper: sk2, lineups: { home: lineup('home'), away: lineup('away') }, scratches: { home: scratch('home'), away: scratch('away') }, subs: { home: nSubs.home.filter(p => p.sub).length, away: nSubs.away.filter(p => p.sub).length } };
   $('#nGo').disabled = true;
   let ok;
-  if (isAdmin && games[g.id]) ok = await saveGame({ ...payload, status: 'live', period: '1', startedAt: Date.now() });
+  if (isAdmin && games[g.id]) { ok = await saveGame({ ...payload, status: 'live', period: '1', startedAt: Date.now() }); if (ok) { await claim(false); } else { const d = await sb.from('games').select('id,code,status,data').eq('id', g.id).maybeSingle(); if (d.data) games[g.id] = rowGame(d.data); lastKey = ''; render(); } }
   else ok = await enqueue('g' + g.id, async () => { try { chk(await sb.rpc('sk_start', { p_code: sk.code, p: payload, p_device: devId })); } catch (e) { if (/already started/i.test(errText(e))) { await openCode(sk.code, true); skHolder = false; render(); toast('Someone else already started this game. You are seeing it read-only.'); return; } throw e; } Object.assign(sk.game, payload, { status: 'live', period: '1', lock: { device: devId, at: Date.now() } }); skHolder = true; });
   $('#nGo').disabled = false;
   if (ok) { loadBoard(); render(); }
@@ -361,33 +362,37 @@ function enterGame() {
   $('#gSign').innerHTML = ''; $('#gSign').dataset.for = ''; sigs = {};
   $('#gBack').setAttribute('href', isAdmin ? '#schedule' : '#scores'); $('#gBack').textContent = isAdmin ? '← Schedule' : '← Scores';
   const id = arg;
+  skHolder = false; lastSnap = ''; pollStatus = '';
+  if (isAdmin && games[id]) pollGame(false);
+  const gg = G(); if (gg && gg.status === 'live') claim(false).then(() => { if (arg === id) refreshGame(); });
   if (isAdmin && games[id]) sb.from('signatures').select('data').eq('game_id', id).maybeSingle().then(r => { if (arg !== id) return; sigs = { ...(r.data?.data || {}) }; updateSign(); }, () => {});
-  else if (sk && sk.id === id) { sigs = { ...(sk.sigs || {}) }; if (sk.game.status === 'live') claim(false).then(() => { if (arg === id) refreshGame(); }); }
-  lastSnap = '';
+  else if (sk && sk.id === id) sigs = { ...(sk.sigs || {}) };
 }
-function editable() { const g = G(); return !!g && g.status === 'live' && ((isAdmin && !!games[g.id]) || (!!sk && sk.id === g.id && skHolder)); }
+const asAdmin = g => isAdmin && !!games[g.id];
+function editable() { const g = G(); return !!g && g.status === 'live' && skHolder && (asAdmin(g) || (!!sk && sk.id === g.id)); }
 async function claim(force) {
-  if (!sk || isAdmin) return;
-  try { const r = chk(await sb.rpc('sk_claim', { p_code: sk.code, p_device: devId, p_force: !!force })); skHolder = !!r?.holder; } catch (e) { if (force) toast(errText(e)); }
+  const g = G(); if (!g) return;
+  try {
+    const r = asAdmin(g) ? chk(await sb.rpc('admin_claim', { p_id: g.id, p_device: devId, p_force: !!force }))
+      : (sk && sk.id === g.id) ? chk(await sb.rpc('sk_claim', { p_code: sk.code, p_device: devId, p_force: !!force })) : null;
+    if (r && G() && G().id === g.id) skHolder = !!r.holder;
+  } catch (e) { if (force) toast(errText(e)); }
 }
 function lockBanner() {
   const g = G(), el = $('#gLock'); if (!g || !el) return;
-  const asSk = !!sk && sk.id === g.id && !isAdmin;
-  const other = g.status === 'live' && (asSk ? !skHolder : !!g.lock);
+  const other = g.status === 'live' && !skHolder;
   el.classList.toggle('hide', !other);
   if (!other) return;
-  el.innerHTML = asSk ? `<div class="row" style="justify-content:space-between"><span><b>This game is being scored on another device.</b> You're seeing it read-only, and it updates every few seconds. It stays with that device until the game ends. If it has stopped scoring (dead battery, hand-off), take over here.</span><button class="btn red" type="button" id="takeOver">Take over scoring</button></div>`
-    : `<span><b>A scorekeeper is scoring this game on their device.</b> Your changes are saved one at a time, so they won't overwrite each other.</span>`;
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><span><b>This game is being scored on another device.</b> You're seeing it read-only, and it updates every few seconds. It stays with that device until the game ends. If it has stopped scoring (dead battery, hand-off), take over here.</span><button class="btn red" type="button" id="takeOver">Take over scoring</button></div>`;
   const b = $('#takeOver'); if (b) b.onclick = async () => { if (!await confirmBox('Take over scoring on this device? The other device will switch to read-only.', 'Take over')) return; await claim(true); if (skHolder) toast('This device is now scoring the game.'); await pollGame(true); };
 }
-let lastSnap = '';
+let lastSnap = '', pollStatus = '';
 async function pollGame(force) {
   const g = G(); if (!g || view !== 'game') return; let newSigs = sigs;
   try {
     if (sk && sk.id === g.id && !isAdmin) {
       const r = chk(await sb.rpc('sk_open', { p_code: sk.code }));
       sk.game = { ...r.game, id: r.id, code: r.code, status: r.status }; sk.sigs = r.signatures || {};
-      if (r.status === 'live' && skHolder) await claim(false);
     } else if (isAdmin && games[g.id]) {
       const [row, sg] = await Promise.all([sb.from('games').select('id,code,status,data').eq('id', g.id).maybeSingle(), sb.from('signatures').select('data').eq('game_id', g.id).maybeSingle()]);
       const d = chk(row); if (d) games[g.id] = rowGame(d); newSigs = sg.error ? sigs : (sg.data?.data || {});
@@ -395,7 +400,11 @@ async function pollGame(force) {
   } catch { return; }
   const g2 = G(); if (!g2) return;
   if (sk && sk.id === g2.id && !isAdmin) newSigs = sk.sigs;
+  if (g2.status === 'live' && g2.lock && g2.lock.device) skHolder = g2.lock.device === devId; else if (g2.status !== 'live') skHolder = false;
   const snap = JSON.stringify([g2.status, g2.period, g2.goals, g2.penalties, g2.lock?.device, skHolder, Object.keys(newSigs || {}).sort()]);
+  const wasStatus = pollStatus; pollStatus = g2.status;
+  if (g2.status === 'scheduled' && (wasStatus === '' || wasStatus === 'scheduled')) { lastSnap = snap; return; } // don't wipe a lineup being filled in
+  if (g2.status !== 'scheduled' && !$('#v-lineup').classList.contains('hide')) { lastSnap = snap; sigs = { ...(newSigs || {}) }; lastKey = ''; render(); if (wasStatus === 'scheduled' || wasStatus === '') toast('This game was started on another device.'); return; }
   if (!force && snap === lastSnap) { lockBanner(); return; }
   lastSnap = snap; sigs = { ...(newSigs || {}) };
   if (g2.status !== 'live' && g2.status !== 'final') { lastKey = ''; render(); return; }
@@ -405,7 +414,7 @@ async function saveEvent(kind, ev, del) {
   const g = G(); if (!g) return false; const f = kind === 'goal' ? 'goals' : 'penalties';
   g[f] = (g[f] || []).filter(y => y.id !== ev.id).concat(del ? [] : [ev]).sort(evSort); refreshGame();
   const ok = await enqueue('g' + g.id, async () => {
-    if (isAdmin && games[g.id]) chk(await sb.rpc('admin_event', { p_id: g.id, p_kind: kind, p_event: ev, p_delete: !!del }));
+    if (isAdmin && games[g.id]) { try { chk(await sb.rpc('admin_event', { p_id: g.id, p_kind: kind, p_event: ev, p_delete: !!del, p_device: devId })); } catch (e) { if (otherDevice(e)) skHolder = false; throw e; } }
     else { try { chk(await sb.rpc('sk_event', { p_code: sk.code, p_kind: kind, p_event: ev, p_delete: !!del, p_device: devId })); } catch (e) { if (otherDevice(e)) skHolder = false; throw e; } }
   });
   if (!ok) await pollGame(true);
@@ -414,7 +423,7 @@ async function saveEvent(kind, ev, del) {
 async function setPeriod(p) {
   const g = G(); if (!g) return; g.period = p; refreshGame();
   const ok = await enqueue('g' + g.id, async () => {
-    if (isAdmin && games[g.id]) chk(await sb.rpc('admin_period', { p_id: g.id, p_period: p }));
+    if (isAdmin && games[g.id]) { try { chk(await sb.rpc('admin_period', { p_id: g.id, p_period: p, p_device: devId })); } catch (e) { if (otherDevice(e)) skHolder = false; throw e; } }
     else { try { chk(await sb.rpc('sk_period', { p_code: sk.code, p_period: p, p_device: devId })); } catch (e) { if (otherDevice(e)) skHolder = false; throw e; } }
   });
   if (!ok) await pollGame(true);
@@ -424,7 +433,7 @@ function refreshGame() {
   const s = score(g), ed = editable();
   $('#gDone').classList.toggle('hide', !(g.status === 'final' && !isAdmin));
   lockBanner();
-  $('#gReset').classList.toggle('hide', !((g.status === 'live' && (isAdmin || skHolder)) || (g.status === 'final' && isAdmin)));
+  $('#gReset').classList.toggle('hide', !((g.status === 'live' && skHolder) || (g.status === 'final' && isAdmin)));
   $('#gSheet').classList.toggle('hide', !(g.status === 'final' || (isAdmin && g.status === 'live')));
   $('#gStatus').innerHTML = g.status === 'final' ? '<span class="pill final">Final</span>' : '<span class="pill live">Live</span>';
   $('#gSb').innerHTML = `<div class="sb"><div class="sbteams"><div class="sbteam"><div class="sd">Visitor (white)</div><div class="nm">${esc(g.awayName)}</div><div class="sbscore">${s.away}</div></div><div class="sbmid">${g.status === 'final' ? 'Final' : esc(PLBL[g.period] || g.period)}</div><div class="sbteam"><div class="sd">Home (blue)</div><div class="nm">${esc(g.homeName)}</div><div class="sbscore">${s.home}</div></div></div>
@@ -449,6 +458,7 @@ function saveGame(patch) {
   return enqueue('g' + id, async () => {
     // Re-read the latest copy first, so a scorekeeper's goals or penalties saved a moment ago aren't lost.
     const cur = chk(await sb.from('games').select('data,status').eq('id', id).maybeSingle());
+    if (patch.status === 'live' && cur && cur.status !== 'scheduled') throw new Error('This game has already started on another device.');
     const { status: st, ...p } = patch; const data = { ...(cur?.data || {}), ...p }; const status = st || cur?.status || g.status;
     chk(await sb.from('games').update({ data, status, updated_at: new Date().toISOString() }).eq('id', id));
     games[id] = { ...data, id, code: g.code, status };
@@ -529,7 +539,7 @@ function updateSign() {
   $('#gAdminRow').classList.toggle('hide', !isAdmin); $('#gReopen').classList.toggle('hide', !fin);
 }
 $('#gFinal').onclick = async () => {
-  const g = G(); if (!g) return; const s = score(g);
+  const g = G(); if (!g || !skHolder) return; const s = score(g);
   if (!await confirmBox(`Finalize ${g.awayName} ${s.away}, ${g.homeName} ${s.home}? The sheet will be locked and posted to the standings.`, 'Finalize')) return;
   let ok;
   if (isAdmin && games[g.id]) ok = await saveGame({ status: 'final', final: s, finalAt: Date.now() });
@@ -574,11 +584,11 @@ $('#helpPrint').onclick = () => { document.body.classList.add('helpprint'); cons
 $('#gSheet').onclick = sheetBtn; $('#gSheet2').onclick = sheetBtn;
 $('#gReset').onclick = async () => {
   const g = G(); if (!g) return; const fin = g.status === 'final';
-  if (fin && !isAdmin) return;
+  if (fin ? !isAdmin : !skHolder) return;
   if (!await confirmBox(`Reset ${g.awayName} at ${g.homeName} on ${fmtDate(g.date)}? This erases the lineups, officials, goals, penalties and signatures and puts the game back to not started${fin ? ', removing it from the standings' : ''}. Use this only if the wrong game was started.`, 'Reset game')) return;
   const clear = { refs: [], scorekeeper: '', lineups: {}, scratches: {}, subs: {}, goals: [], penalties: [], period: '1', startedAt: null, final: null, finalAt: null };
   let ok;
-  if (isAdmin && games[g.id]) { ok = await enqueue('g' + g.id, async () => { const { id, code, status, ...data } = games[g.id]; ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt', 'subReview', 'penReview', 'forfeit'].forEach(k => delete data[k]); Object.assign(data, { period: '1', goals: [], penalties: [] }); chk(await sb.from('games').update({ data, status: 'scheduled', updated_at: new Date().toISOString() }).eq('id', id)); chk(await sb.from('signatures').delete().eq('game_id', id)); games[id] = { ...data, id, code, status: 'scheduled' }; }); }
+  if (isAdmin && games[g.id]) { ok = await enqueue('g' + g.id, async () => { const { id, code, status, ...data } = games[g.id]; ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt', 'subReview', 'penReview', 'forfeit', 'lock'].forEach(k => delete data[k]); Object.assign(data, { period: '1', goals: [], penalties: [] }); chk(await sb.from('games').update({ data, status: 'scheduled', updated_at: new Date().toISOString() }).eq('id', id)); chk(await sb.from('signatures').delete().eq('game_id', id)); games[id] = { ...data, id, code, status: 'scheduled' }; }); }
   else ok = await enqueue('g' + g.id, async () => { chk(await sb.rpc('sk_reset', { p_code: sk.code, p_device: devId })); ['refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'startedAt', 'final', 'finalAt'].forEach(k => delete sk.game[k]); Object.assign(sk.game, { status: 'scheduled', period: '1', goals: [], penalties: [] }); sk.sigs = {}; });
   if (ok) { sigs = {}; $('#gSign').dataset.for = ''; toast('Game reset. It is back to not started.'); await loadBoard(); lastKey = ''; render(); }
 };
@@ -897,7 +907,7 @@ window.addEventListener('hashchange', route);
   if (code && !isAdmin) { try { await openCode(code, true); } catch { try { localStorage.removeItem('sk-code'); } catch {} } }
   render();
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT' && isAdmin) setTimeout(() => { isAdmin = false; loaded.admin = false; render(); }, 0); });
-  setInterval(() => { if (document.hidden || view !== 'game') return; const g = G(); if (g && g.status === 'live') pollGame(false); else if (!g && (board.games || []).some(x => x.id === arg && x.status === 'live')) loadBoard().then(render); }, 5000);
+  setInterval(() => { if (document.hidden || view !== 'game') return; const g = G(); if (g && (g.status === 'live' || g.status === 'scheduled')) pollGame(false); else if (!g && (board.games || []).some(x => x.id === arg && x.status === 'live')) loadBoard().then(render); }, 5000);
   setInterval(async () => { if (document.hidden) return; if (['scores', 'standings'].includes(view) || (view === 'game' && !G())) { await loadBoard(); render(); } }, 60000);
 })();
 })();
