@@ -683,7 +683,9 @@ function swapSides(d) {
   if (d.forfeit) d.forfeit = { ...d.forfeit, team: flipSide(d.forfeit.team), played: (d.forfeit.played || []).map(x => ({ ...x, team: flipSide(x.team) })) };
   return d;
 }
+const impGoals = (home, away) => { const gl = []; [['home', home], ['away', away]].forEach(([t, n]) => { for (let k = 0; k < n; k++) gl.push({ id: 'e' + uid() + t + k, team: t, period: '', clock: '', secs: 0 }); }); return gl; };
 function gameModal(g) {
+  const imp = g?.status === 'final' && isImported(g);
   const sched = !g || g.status === 'scheduled', fin = g?.status === 'final', teamsOk = sched || fin, divs = allDivs();
   const div = g ? g.division : divs[0] || '';
   const tsel = (id, cur, d) => `<select id="${id}" ${teamsOk ? '' : 'disabled'}>${opt('', 'Choose a team')}${teamsIn(d).map(t => opt(t.id, t.name, t.id === cur)).join('')}</select>`;
@@ -691,6 +693,8 @@ function gameModal(g) {
   <div class="grid"><div><label for="mHome">Home team (blue)</label>${tsel('mHome', g?.homeId, div)}</div><div><label for="mAway">Visiting team (white)</label>${tsel('mAway', g?.awayId, div)}</div></div>
   ${g && !sched ? `<button type="button" class="btn sm" id="mSwap" style="justify-self:start" ${fin ? '' : 'disabled'}>Switch home and visitor</button>` : ''}
   ${g && g.status === 'live' ? '<p class="small muted" style="margin:0">Teams can be changed before a game starts or after it is final, not while it is being scored.</p>' : ''}
+  ${imp ? `<div class="grid"><div><label for="mAS" id="mASL">Visitor goals</label><input type="number" id="mAS" min="0" max="99" inputmode="numeric" value="${score(g).away}"></div><div><label for="mHS" id="mHSL">Home goals</label><input type="number" id="mHS" min="0" max="99" inputmode="numeric" value="${score(g).home}"></div></div>
+  <p class="small muted" style="margin:0">Imported from the paper scoresheet, so the final score can be changed here. Enter the real score; the 6-goal display limit is applied automatically.</p>` : ''}
   ${fin ? `<div id="mScoreW" class="hide" style="background:var(--bg2,#f3f5f8);border-radius:10px;padding:10px 12px">
     <div style="font-weight:600;margin-bottom:4px">The score</div>
     <label class="row" style="font-weight:500;flex-wrap:nowrap;align-items:flex-start;gap:8px"><input type="radio" name="mKeep" value="team" style="width:18px;height:18px;flex:none;margin:0" checked> Stays with each team <span class="muted small">(use when home and visitor were entered the wrong way round)</span></label>
@@ -708,38 +712,46 @@ function gameModal(g) {
       const h = teams[$('#mHome').value], a = teams[$('#mAway').value];
       if (teamsOk && (!h || !a)) return err('Choose both teams.'); if (teamsOk && h.id === a.id) return err('A team cannot play itself.');
       const teamsChanged = g && teamsOk && (h.id !== g.homeId || a.id !== g.awayId);
+      let newScore = null;
+      if (imp) { const hs = $('#mHS').value.trim(), as = $('#mAS').value.trim(); if (!/^\d{1,2}$/.test(hs) || !/^\d{1,2}$/.test(as)) return err('Enter both scores as whole numbers.'); newScore = { home: +hs, away: +as }; }
+      const scoreChanged = newScore && (newScore.home !== score(g).home || newScore.away !== score(g).away);
       if (!$('#mDate').value) return err('Choose the date.'); if (!$('#mRink').value) return err('Choose the rink.');
       const f = { date: $('#mDate').value, time: $('#mTime').value, rink: $('#mRink').value, gameNo: $('#mNo').value.trim(), counts: $('#mCounts').checked };
       if (!g) { try { await insertGames([newGameData(h, a, f)]); } catch (e) { return err(errText(e)); } toast('Game scheduled.'); }
       else {
         const d = { ...g }; delete d.id; delete d.code; delete d.status; Object.assign(d, f);
-        if (fin && teamsChanged && keepWithTeam()) { swapSides(d); }
+        if (imp) { if (scoreChanged || (teamsChanged && keepWithTeam())) d.goals = impGoals(newScore.home, newScore.away); }
+        else if (fin && teamsChanged && keepWithTeam()) { swapSides(d); }
         if (teamsOk) Object.assign(d, { division: h.division, homeId: h.id, awayId: a.id, homeName: h.name, awayName: a.name, homeDiv: h.division, awayDiv: a.division, homeCoach: h.coach || '', awayCoach: a.coach || '' });
         try { chk(await sb.from('games').update({ data: d, updated_at: new Date().toISOString() }).eq('id', g.id)); } catch (e) { return err(errText(e)); }
         games[g.id] = { ...d, id: g.id, code: g.code, status: g.status };
-        if (fin && teamsChanged && keepWithTeam()) { // the coaches' signatures follow their teams too
+        if (!imp && fin && teamsChanged && keepWithTeam()) { // the coaches' signatures follow their teams too
           try { const s = chk(await sb.from('signatures').select('data').eq('game_id', g.id).maybeSingle()); if (s?.data) { const sd = { ...s.data, home: s.data.away, away: s.data.home }; Object.keys(sd).forEach(k => sd[k] === undefined && delete sd[k]); chk(await sb.from('signatures').update({ data: sd }).eq('game_id', g.id)); } } catch (e) { toast('Teams saved, but the coach signatures could not be switched: ' + errText(e)); }
         }
-        if (teamsChanged) toast(fin ? 'Teams updated. Standings now use the corrected game.' : 'Game saved.');
+        if (teamsChanged || scoreChanged) toast(fin ? `${scoreChanged && !teamsChanged ? 'Score' : 'Game'} updated. Standings now use the corrected result.` : 'Game saved.');
       }
       loadBoard(); renderSchedule();
     }, g ? 'Save' : 'Schedule game');
   const fillTeams = () => { const all = $('#mAll').checked, d = $('#mDiv').value; ['#mHome', '#mAway'].forEach(s => { const v = $(s).value; $(s).innerHTML = opt('', 'Choose a team') + (all ? teamsIn('') : teamsIn(d)).map(t => opt(t.id, all ? t.name + ' (' + t.division + ')' : t.name)).join(''); $(s).value = v; }); };
   $('#mDiv').onchange = fillTeams; $('#mAll').onchange = fillTeams;
-  function keepWithTeam() { const h = $('#mHome').value, a = $('#mAway').value; const r = document.querySelector('input[name="mKeep"]:checked'); return h === g.awayId && a === g.homeId ? (r ? r.value === 'team' : true) : false; }
+  function keepWithTeam() { if (imp) return true; const h = $('#mHome').value, a = $('#mAway').value; const r = document.querySelector('input[name="mKeep"]:checked'); return h === g.awayId && a === g.homeId ? (r ? r.value === 'team' : true) : false; }
   function prevTxt() {
     const h = teams[$('#mHome').value], a = teams[$('#mAway').value]; if (!h || !a) return '';
-    const s = score(g), flip = keepWithTeam(); const hs = flip ? s.away : s.home, as = flip ? s.home : s.away;
+    const s = score(g), flip = keepWithTeam(); let hs = flip ? s.away : s.home, as = flip ? s.home : s.away;
+    if (imp) { hs = $('#mHS').value || 0; as = $('#mAS').value || 0; }
     return `${a.name} ${as}, ${h.name} ${hs} (${h.name} at home)`;
   }
   const showPrev = () => {
     if (!fin) return; const swap = $('#mHome').value === g.awayId && $('#mAway').value === g.homeId, changed = $('#mHome').value !== g.homeId || $('#mAway').value !== g.awayId;
-    $('#mScoreW').classList.toggle('hide', !swap);
+    $('#mScoreW').classList.toggle('hide', !swap || imp);
+    if (imp) { const hn = teams[$('#mHome').value]?.name, an = teams[$('#mAway').value]?.name; $('#mHSL').textContent = (hn || 'Home') + ' goals (home)'; $('#mASL').textContent = (an || 'Visitor') + ' goals (visitor)';
+      const sc = $('#mHS').value !== String(score(g).home) || $('#mAS').value !== String(score(g).away);
+      $('#mPrev').innerHTML = (changed || sc) && prevTxt() ? `After saving: <b>${esc(prevTxt())}</b>` : ''; return; }
     $('#mPrev').innerHTML = changed && prevTxt() ? `After saving: <b>${esc(prevTxt())}</b>` + (swap ? '' : '<br><span class="muted">The goals and penalties stay with the home and visitor sides.</span>') : '';
   };
-  if (fin) { ['#mHome', '#mAway'].forEach(s => $(s).addEventListener('change', showPrev)); document.querySelectorAll('input[name="mKeep"]').forEach(r => r.onchange = showPrev);
-    if (!teams[g.homeId] || !teams[g.awayId]) { $('#mAll').checked = true; fillTeams(); } }
-  const sw = $('#mSwap'); if (sw && fin) sw.onclick = () => { const hv = $('#mHome').value; if ([...$('#mHome').options].every(o => o.value !== $('#mAway').value) || [...$('#mAway').options].every(o => o.value !== hv)) { $('#mAll').checked = true; fillTeams(); } $('#mHome').value = $('#mAway').value; $('#mAway').value = hv; showPrev(); };
+  if (fin) { ['#mHome', '#mAway'].forEach(s => $(s).addEventListener('change', showPrev)); if (imp) ['#mHS', '#mAS'].forEach(s => $(s).addEventListener('input', showPrev)); document.querySelectorAll('input[name="mKeep"]').forEach(r => r.onchange = showPrev);
+    if (!teams[g.homeId] || !teams[g.awayId]) { $('#mAll').checked = true; fillTeams(); } showPrev(); }
+  const sw = $('#mSwap'); if (sw && fin) sw.onclick = () => { const hv = $('#mHome').value; if ([...$('#mHome').options].every(o => o.value !== $('#mAway').value) || [...$('#mAway').options].every(o => o.value !== hv)) { $('#mAll').checked = true; fillTeams(); } $('#mHome').value = $('#mAway').value; $('#mAway').value = hv; if (imp) { const t = $('#mHS').value; $('#mHS').value = $('#mAS').value; $('#mAS').value = t; } showPrev(); };
   const del = $('#mDel'); if (del) del.onclick = async () => { closeModal(false); if (!await confirmBox(`Delete the ${g.awayName} at ${g.homeName} game on ${fmtDate(g.date)}?`, 'Delete game')) return; if (await enqueue('g' + g.id, async () => chk(await sb.from('games').delete().eq('id', g.id)))) { delete games[g.id]; loadBoard(); renderSchedule(); } };
 }
 
