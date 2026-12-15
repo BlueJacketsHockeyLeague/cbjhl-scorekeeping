@@ -74,7 +74,7 @@ begin
   g := public._game_by_code(p_code);
   if g.status <> 'scheduled' then raise exception 'This game has already started.'; end if;
   select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into patch from jsonb_each(p)
-    where key in ('refs', 'scorekeeper', 'lineups', 'scratches', 'subs');
+    where key in ('refs', 'scorekeeper', 'lineups', 'scratches', 'subs', 'coaches');
   update public.games set status = 'live',
     data = data || patch || jsonb_build_object('period', '1', 'startedAt', extract(epoch from now()) * 1000,
       'lock', jsonb_build_object('device', p_device, 'at', extract(epoch from now()) * 1000)),
@@ -108,7 +108,7 @@ begin
   if g.status <> 'live' then raise exception 'Only a game in progress can be reset.'; end if;
   if not public._lock_ok(g, p_device) then raise exception 'This game is being scored on another device.'; end if;
   update public.games set status = 'scheduled',
-    data = (data - 'refs' - 'scorekeeper' - 'lineups' - 'scratches' - 'subs' - 'startedAt' - 'final' - 'finalAt' - 'lock')
+    data = (data - 'refs' - 'scorekeeper' - 'lineups' - 'scratches' - 'subs' - 'coaches' - 'lockReq' - 'lockDenied' - 'startedAt' - 'final' - 'finalAt' - 'lock')
            || jsonb_build_object('period', '1', 'goals', '[]'::jsonb, 'penalties', '[]'::jsonb),
     updated_at = now()
   where id = g.id;
