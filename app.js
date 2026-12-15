@@ -823,6 +823,22 @@ function renderReports() {
   <p class="small muted">Red marks the division with the widest average margin and any games over the 6-goal limit. Penalty columns cover ${all.detailGames} of ${all.gp} games (those scored in the app).</p>`;
 }
 ['#rFrom', '#rTo', '#rEx'].forEach(s => $(s).addEventListener('change', renderReports));
+// "Clear filters" on every page that has filters. The button is greyed out when nothing is filtered.
+function clearFilters(btn, ids, after) {
+  const els = ids.map(s => $(s)); const blank = e => e.type === 'checkbox' ? !e.checked : !e.value;
+  const sync = () => { btn.disabled = els.every(blank); };
+  btn.onclick = () => { els.forEach(e => { if (e.type === 'checkbox') e.checked = false; else e.value = ''; e.dataset.want = ''; }); after(); sync(); };
+  els.forEach(e => { e.addEventListener('change', sync); e.addEventListener('input', sync); });
+  return sync;
+}
+const syncSchClr = clearFilters($('#schClr'), ['#schDiv', '#schSt', '#schFrom', '#schTo'], () => renderSchedule());
+const syncPClr = clearFilters($('#pClr'), ['#pDiv', '#pTeam', '#pQ', '#pFrom', '#pTo', '#pLive'], () => { pPick = ''; renderPen(); });
+const syncRClr = clearFilters($('#rClr'), ['#rFrom', '#rTo', '#rEx'], () => renderReports());
+const syncGClr = () => { $('#gClrF').disabled = !$('#gDivF').value && !$('#gTeamF').value; };
+const afterRender = (fn, sync) => function (...a) { const r = fn.apply(this, a); Promise.resolve(r).then(sync, () => {}); sync(); return r; };
+renderScores = afterRender(renderScores, syncGClr); renderSchedule = afterRender(renderSchedule, syncSchClr);
+renderPen = afterRender(renderPen, syncPClr); renderReports = afterRender(renderReports, syncRClr);
+
 $('#rCsv').onclick = () => { const { rows, all } = reportRows(); download(`Division report ${today()}.csv`, toCsv([['Division', ...REP_COLS.map(([, l]) => l)], ...[...rows, all].map(r => [r.label, ...REP_COLS.map(([k, , f]) => f(r[k]))])])); };
 
 /* ---------- setup (admin) ---------- */

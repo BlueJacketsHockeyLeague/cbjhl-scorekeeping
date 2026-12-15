@@ -197,7 +197,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <div class="card flt" style="align-items:end">
     <div><label for="gDivF">Division</label><select id="gDivF"></select></div>
     <div><label for="gTeamF">Team</label><select id="gTeamF"></select></div>
-    <div><button class="btn" type="button" id="gClrF">Show all games</button></div>
+    <div><button class="btn" type="button" id="gClrF">Clear filters</button></div>
   </div>
   <h2 id="upH">Upcoming</h2>
   <div id="upList" style="margin-bottom:28px"></div>
@@ -321,6 +321,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <div><label for="schSt">Status</label><select id="schSt"><option value="">All</option><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="final">Final</option></select></div>
     <div><label for="schFrom">From</label><input id="schFrom" type="date"></div>
     <div><label for="schTo">To</label><input id="schTo" type="date"></div>
+    <div style="align-self:end"><button class="btn" type="button" id="schClr">Clear filters</button></div>
   </div>
   <div id="schOut"></div>
   <div class="card sec">
@@ -343,6 +344,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <div><label for="pFrom">From</label><input id="pFrom" type="date"></div>
     <div><label for="pTo">To</label><input id="pTo" type="date"></div>
     <div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="pLive" class="chk"> Include games still in progress</label></div>
+    <div style="align-self:end"><button class="btn" type="button" id="pClr">Clear filters</button></div>
   </div>
   <div class="kpis" id="pKpi"></div>
   <h3>By player</h3>
@@ -358,6 +360,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <div><label for="rFrom">From</label><input id="rFrom" type="date"></div>
     <div><label for="rTo">To</label><input id="rTo" type="date"></div>
     <div style="align-self:end"><label class="row" style="font-weight:500"><input type="checkbox" id="rEx" class="chk"> Include exhibition games</label></div>
+    <div style="align-self:end"><button class="btn" type="button" id="rClr">Clear filters</button></div>
   </div>
   <p class="muted small" style="margin-top:0">Finalized games only, using the full recorded scores (not the 6-goal display limit). Penalty figures only count games scored in the app, because imported paper results have no penalty detail.</p>
   <div id="rKpi" class="kpis"></div>
@@ -401,8 +404,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612142119"></script>
+<script src="config.js?v=202612142139"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612142119"></script>
+<script src="app.js?v=202612142139"></script>
 </body>
 </html>
