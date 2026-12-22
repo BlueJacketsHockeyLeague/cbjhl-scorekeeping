@@ -320,17 +320,18 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
     <div id="subRevOut" class="scroll"></div>
   </div>
   <div class="vhead"><h2 style="margin:0">Schedule and game codes</h2>
-    <div class="row"><button class="btn" id="schCsv">Export codes CSV</button><button class="btn red" id="schNew">Schedule a game</button></div></div>
+    <div class="row"><button class="btn" id="schCsv">Export codes CSV</button><button class="btn" id="schJump" type="button">Go to import ↓</button><button class="btn red" id="schNew">Schedule a game</button></div></div>
   <p class="muted small" style="margin-top:0">Each game gets its own code. Put the code, or the game link, in the calendar event; the scorekeeper enters it on the Score a game tab.</p>
   <div class="card flt">
+    <div><label for="schSt">Status</label><select id="schSt"><option value="">All</option><option value="scheduled">Scheduled</option><option value="final">Final</option><option value="live">Live</option></select></div>
     <div><label for="schDiv">Division</label><select id="schDiv"></select></div>
-    <div><label for="schSt">Status</label><select id="schSt"><option value="">All</option><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="final">Final</option></select></div>
+    <div><label for="schTeam">Team</label><select id="schTeam"></select></div>
     <div><label for="schFrom">From</label><input id="schFrom" type="date"></div>
     <div><label for="schTo">To</label><input id="schTo" type="date"></div>
     <div style="align-self:end"><button class="btn" type="button" id="schClr">Clear filters</button></div>
   </div>
   <div id="schOut"></div>
-  <div class="card sec">
+  <div class="card sec" id="schImport">
     <h3>Import a schedule or past results</h3>
     <p class="small muted" style="margin-top:0">CSV columns: <code>Date, Time, Rink, Home, Away, Game number</code>, plus <code>Division</code> if a team name appears in more than one division, and <code>Game code</code> to use codes you've already given out (otherwise the app makes them). For games already played, add <code>Home score</code> and <code>Away score</code>; those come in as final results and count in the standings. Time, rink and game number are optional. Dates as 2027-01-09 or 1/9/2027; times as 9:30 AM or 09:30.</p>
     <div class="row"><input type="file" id="siFile" accept=".csv,text/csv" style="flex:1 1 220px"><button class="btn sm" type="button" id="siTpl">Download template</button></div>
@@ -422,8 +423,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612220947"></script>
+<script src="config.js?v=202612220954"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612220947"></script>
+<script src="app.js?v=202612220954"></script>
 </body>
 </html>

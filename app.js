@@ -707,8 +707,8 @@ $('#gDel').onclick = async () => {
 
 /* ---------- schedule (admin) ---------- */
 function schRows() {
-  const d = $('#schDiv').value, st = $('#schSt').value, fr = $('#schFrom').value, to = $('#schTo').value;
-  return Object.values(games).filter(g => (!d || g.division === d || g.homeDiv === d || g.awayDiv === d) && (!st || g.status === st) && (!fr || g.date >= fr) && (!to || g.date <= to)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)));
+  const d = $('#schDiv').value, tm = $('#schTeam').value, st = $('#schSt').value, fr = $('#schFrom').value, to = $('#schTo').value;
+  return Object.values(games).filter(g => (!d || g.division === d || g.homeDiv === d || g.awayDiv === d) && (!tm || g.homeId === tm || g.awayId === tm) && (!st || g.status === st) && (!fr || g.date >= fr) && (!to || g.date <= to)).sort((a, b) => gameDate(a).localeCompare(gameDate(b)));
 }
 const entTime = (ms, sec) => ms ? new Date(ms).toLocaleTimeString(undefined, sec ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' }) : '';
 const sinceStart = (g, ms) => { const s = g.startedAt; if (!ms || !s) return ''; const m = Math.round((ms - s) / 60000); return m >= 0 ? `, ${m} min after the game started` : ''; };
@@ -755,10 +755,13 @@ $('#subRevOut').addEventListener('click', async e => {
 function renderSchedule() {
   renderSubReview();
   fillDivSelect($('#schDiv'), 'All divisions');
+  { const ts = $('#schTeam'), tv = ts.value; ts.innerHTML = opt('', 'All teams') + teamsIn($('#schDiv').value).map(x => opt(x.id, $('#schDiv').value ? x.name : x.name + ' (' + x.division + ')')).join(''); if ([...ts.options].some(o => o.value === tv)) ts.value = tv; }
   const rows = schRows();
   $('#schOut').innerHTML = !loaded.admin ? '<div class="empty">Loading…</div>' : rows.length ? `<div class="card scroll"><table class="stack"><thead><tr><th>Date</th><th>Time</th><th>Division</th><th>Game</th><th>Rink</th><th>Code</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(g => `<tr><td>${esc(fmtDate(g.date))}</td><td>${esc(fmtTime(g.time))}</td><td>${esc(g.division)}</td><td><b>${esc(g.awayName)}</b> at <b>${esc(g.homeName)}</b>${g.status !== 'scheduled' ? ` <span class="muted">(${score(g).away}–${score(g).home})</span>` : ''}</td><td>${esc(g.rink)}</td><td><span class="gcode">${esc(fmtCode(g.code))}</span></td><td>${g.status === 'final' ? '<span class="pill final">Final</span>' : g.status === 'live' ? '<span class="pill live">Live</span>' : '<span class="pill">Scheduled</span>'}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#game-${esc(g.id)}">Open</a>${g.status !== 'scheduled' ? `<button class="btn sm" data-sheet="${esc(g.id)}">Game sheet</button>` : ''}<button class="btn sm" data-cp="${esc(g.id)}">Copy link</button><button class="btn sm" data-ed="${esc(g.id)}">Edit</button></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No games match. Schedule a game or import a schedule below.</div>';
 }
-['#schDiv', '#schSt', '#schFrom', '#schTo'].forEach(s => $(s).addEventListener('change', renderSchedule));
+['#schSt', '#schFrom', '#schTo', '#schTeam'].forEach(s => $(s).addEventListener('change', renderSchedule));
+$('#schDiv').addEventListener('change', () => { $('#schTeam').value = ''; renderSchedule(); });
+$('#schJump').onclick = () => $('#schImport').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('#schOut').addEventListener('click', async e => {
   const sh = e.target.closest('[data-sheet]'); if (sh) { const g = games[sh.dataset.sheet]; let sg = {}; try { sg = chk(await sb.from('signatures').select('data').eq('game_id', g.id).maybeSingle())?.data || {}; } catch (err) { toast('Could not load signatures: ' + errText(err)); } printSheet(g, sg); return; }
   const c = e.target.closest('[data-cp]'); if (c) { const g = games[c.dataset.cp]; copy(`${g.awayName} at ${g.homeName}, ${fmtDate(g.date)} ${fmtTime(g.time)}, ${g.rink}\nGame code: ${fmtCode(g.code)}\nScoresheet: ${gameLink(g.code)}`, 'Game code and link'); return; }
@@ -1076,7 +1079,7 @@ function clearFilters(btn, ids, after) {
   els.forEach(e => { e.addEventListener('change', sync); e.addEventListener('input', sync); });
   return sync;
 }
-const syncSchClr = clearFilters($('#schClr'), ['#schDiv', '#schSt', '#schFrom', '#schTo'], () => renderSchedule());
+const syncSchClr = clearFilters($('#schClr'), ['#schSt', '#schDiv', '#schTeam', '#schFrom', '#schTo'], () => renderSchedule());
 const syncPClr = clearFilters($('#pClr'), ['#pDiv', '#pTeam', '#pQ', '#pFrom', '#pTo', '#pLive'], () => { pPick = ''; renderPen(); });
 const syncRClr = clearFilters($('#rClr'), ['#rFrom', '#rTo', '#rEx'], () => renderReports());
 const syncGClr = () => { $('#gClrF').disabled = !$('#gDivF').value && !$('#gTeamF').value; };
