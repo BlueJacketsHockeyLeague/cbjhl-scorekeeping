@@ -78,6 +78,7 @@ language sql stable security definer set search_path = public as $$
         'homeDiv', g.data->>'homeDiv', 'awayDiv', g.data->>'awayDiv',
         'date', g.data->>'date', 'time', g.data->>'time', 'rink', g.data->>'rink', 'gameNo', g.data->>'gameNo',
         'counts', g.data->'counts', 'period', g.data->>'period',
+        'forfeit', case when g.data->'forfeit' is not null then jsonb_build_object('team', g.data->'forfeit'->>'team') else null end,
         'goals', (select coalesce(jsonb_agg(jsonb_build_object('team', x->>'team', 'period', x->>'period', 'clock', x->>'clock', 'secs', x->'secs')), '[]'::jsonb)
                   from jsonb_array_elements(coalesce(g.data->'goals', '[]'::jsonb)) x),
         'pim', jsonb_build_object(
