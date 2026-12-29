@@ -29,7 +29,8 @@ begin
         'name', p->>'name', 'pos', coalesce(p->>'pos','')))
       from jsonb_array_elements(coalesce(t.data->'roster','[]'::jsonb)) p), '[]'::jsonb),
     'plan', coalesce(t.data->'gameplan', '{}'::jsonb),
-    'playmakers', coalesce(t.data->'playmakers', '{}'::jsonb));
+    'playmakers', case when jsonb_typeof(t.data->'playmakers') = 'array'
+                       then t.data->'playmakers' else '[]'::jsonb end);
 end $$;
 
 -- Save the team's game plan (line-up, officials, notes, opponent, date).
@@ -42,22 +43,52 @@ begin
   update public.teams set data = data || jsonb_build_object('gameplan', p_plan) where id = t.id;
 end $$;
 
--- Adjust a player's playmaker-sticker count (delta +1 / -1), floored at 0.
-create or replace function public.gp_playmaker(p_code text, p_player text, p_delta int) returns jsonb
+-- Playmaker stickers are kept as a running LOG that accumulates across games:
+-- each entry is { id, p: player-id, d: 'YYYY-MM-DD' }. The per-player season total
+-- is just how many entries name that player. The log is separate from the game
+-- plan (which is overwritten each game), so saving a new plan never clears it.
+
+-- Append one or more playmaker entries. Each input entry is { p, d }; the server
+-- assigns the id and ignores any player not on this team. Returns the full log.
+create or replace function public.gp_playmaker_add(p_code text, p_entries jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare t public.teams; cur int; nextv int; pm jsonb;
+declare t public.teams; cur jsonb; add jsonb;
 begin
   t := public._team_by_code(p_code);
-  if not exists (select 1 from jsonb_array_elements(coalesce(t.data->'roster','[]'::jsonb)) p where p->>'id' = p_player)
-    then raise exception 'That player is not on this team.'; end if;
-  cur := coalesce((t.data->'playmakers'->>p_player)::int, 0);
-  nextv := greatest(0, cur + p_delta);
-  pm := coalesce(t.data->'playmakers','{}'::jsonb) || jsonb_build_object(p_player, nextv);
-  update public.teams set data = data || jsonb_build_object('playmakers', pm) where id = t.id;
-  return pm;
+  cur := case when jsonb_typeof(t.data->'playmakers') = 'array'
+              then t.data->'playmakers' else '[]'::jsonb end;
+  add := coalesce((select jsonb_agg(jsonb_build_object(
+      'id', gen_random_uuid()::text,
+      'p',  e->>'p',
+      'd',  left(coalesce(e->>'d',''), 10)))
+    from jsonb_array_elements(p_entries) e
+    where exists (select 1 from jsonb_array_elements(coalesce(t.data->'roster','[]'::jsonb)) r
+                  where r->>'id' = e->>'p')), '[]'::jsonb);
+  cur := cur || add;
+  if jsonb_array_length(cur) > 2000 then raise exception 'Too many playmaker entries.'; end if;
+  update public.teams set data = data || jsonb_build_object('playmakers', cur) where id = t.id;
+  return cur;
 end $$;
+
+-- Remove one playmaker entry by its id. Returns the full log.
+create or replace function public.gp_playmaker_remove(p_code text, p_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t public.teams; cur jsonb;
+begin
+  t := public._team_by_code(p_code);
+  cur := case when jsonb_typeof(t.data->'playmakers') = 'array'
+              then t.data->'playmakers' else '[]'::jsonb end;
+  cur := coalesce((select jsonb_agg(e) from jsonb_array_elements(cur) e
+                   where e->>'id' <> p_id), '[]'::jsonb);
+  update public.teams set data = data || jsonb_build_object('playmakers', cur) where id = t.id;
+  return cur;
+end $$;
+
+-- Retire the old counter-style function if it exists from an earlier version.
+drop function if exists public.gp_playmaker(text, text, int);
 
 revoke all on function public._team_by_code(text) from public, anon, authenticated;
 grant execute on function public.gp_team(text) to anon, authenticated;
 grant execute on function public.gp_save(text, jsonb) to anon, authenticated;
-grant execute on function public.gp_playmaker(text, text, int) to anon, authenticated;
+grant execute on function public.gp_playmaker_add(text, jsonb) to anon, authenticated;
+grant execute on function public.gp_playmaker_remove(text, text) to anon, authenticated;

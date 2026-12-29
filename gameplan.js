@@ -60,6 +60,19 @@ function rinkSVG() {
   </svg>`;
 }
 
+// ---- roster helpers ----
+function rosterSorted() {
+  return [...(team.roster || [])].sort((a, b) =>
+    (parseInt(a.num) || 999) - (parseInt(b.num) || 999) || String(a.name).localeCompare(String(b.name)));
+}
+const playerLabel = p => (p.num ? '#' + p.num + ' ' : '') + p.name;
+const playerById = id => (team.roster || []).find(p => String(p.id) === String(id));
+// <option> list for a player dropdown, with `sel` pre-selected.
+function playerOptions(sel) {
+  return `<option value="">\u2014</option>` + rosterSorted().map(p =>
+    `<option value="${esc(p.id)}"${String(p.id) === String(sel) ? ' selected' : ''}>${esc(playerLabel(p))}</option>`).join('');
+}
+
 // ---- grid cell helpers ----
 const cellVal = (sec, r, c) => (plan.grid && plan.grid[sec] && plan.grid[sec][r + '-' + c]) || '';
 function setCell(sec, r, c, v) { plan.grid = plan.grid || {}; plan.grid[sec] = plan.grid[sec] || {}; plan.grid[sec][r + '-' + c] = v; markDirty(); }
@@ -70,7 +83,7 @@ function gridTable(title, sec, rows, periods) {
   let body = '';
   for (let r = 0; r < rows; r++) {
     body += '<tr>' + (periods ? '<td></td>' : '') + cols.map((_, c) =>
-      `<td><input class="cell" data-sec="${sec}" data-r="${r}" data-c="${c}" value="${esc(cellVal(sec, r, c))}"></td>`).join('') + '</tr>';
+      `<td><select class="cell" data-sec="${sec}" data-r="${r}" data-c="${c}">${playerOptions(cellVal(sec, r, c))}</select></td>`).join('') + '</tr>';
   }
   return `<table class="grid"><caption>${esc(title)}</caption>${head}${body}</table>`;
 }
@@ -120,31 +133,69 @@ function foldFull() {
   return page1 + page2;
 }
 
-// ---- playmaker ----
+// ---- playmaker (running log that accumulates across games) ----
+let pmRows = [''];   // player ids currently being entered
+let pmDate = '';     // date for the batch being entered
+const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+function pmLog() { return Array.isArray(team.playmakers) ? team.playmakers : []; }
+function pmCounts() { const c = {}; pmLog().forEach(e => { c[e.p] = (c[e.p] || 0) + 1; }); return c; }
+
 function renderPlaymaker() {
-  const pm = team.playmakers || {};
-  const roster = [...team.roster].sort((a, b) => (parseInt(a.num) || 999) - (parseInt(b.num) || 999) || a.name.localeCompare(b.name));
-  const max = Math.max(0, ...roster.map(p => pm[p.id] || 0));
-  const leaders = max > 0 ? roster.filter(p => (pm[p.id] || 0) === max).map(p => p.name).join(', ') : '';
+  if (!pmDate) pmDate = todayISO();
+  const log = pmLog(), counts = pmCounts(), roster = rosterSorted();
+  const max = Math.max(0, ...roster.map(p => counts[p.id] || 0));
+  const leaders = max > 0 ? roster.filter(p => (counts[p.id] || 0) === max).map(p => p.name).join(', ') : '';
+  const rows = pmRows.map((sel, i) => `
+    <div class="pmrow row" style="gap:8px;margin-bottom:8px">
+      <select class="pmsel" data-i="${i}" aria-label="Playmaker player">${playerOptions(sel)}</select>
+      ${pmRows.length > 1 ? `<button class="btn ghost sm" data-pmrmrow="${i}" type="button" aria-label="Remove this row">\u2715</button>` : ''}
+    </div>`).join('');
+  const nameOf = id => { const p = playerById(id); return p ? playerLabel(p) : '(removed player)'; };
+  const logSorted = [...log].sort((a, b) => String(b.d).localeCompare(String(a.d)));
   $('#pmBox').innerHTML = `
     <h2>Playmaker Stickers</h2>
-    <p class="muted" style="margin:0">After the game, add the sticker to whoever the coaches chose. The running total per player is saved for the season.</p>
-    ${leaders ? `<p class="lead" style="display:inline-block;margin:10px 0 0">\u2605 Season leader${leaders.includes(',') ? 's' : ''}: <b>${esc(leaders)}</b> (${max})</p>` : ''}
-    <table><thead><tr><th class="num">#</th><th>Player</th><th class="ct">Stickers</th><th style="width:120px"></th></tr></thead><tbody>
-    ${roster.map(p => `<tr>
-      <td class="num">${esc(p.num)}</td><td>${esc(p.name)}</td>
-      <td class="ct" id="pm-${esc(p.id)}">${pm[p.id] || 0}</td>
-      <td><div class="row" style="gap:6px;justify-content:flex-end"><button class="pmbtn" data-pm="${esc(p.id)}" data-d="-1" aria-label="Remove a sticker from ${esc(p.name)}">\u2212</button><button class="pmbtn add" data-pm="${esc(p.id)}" data-d="1" aria-label="Add a sticker to ${esc(p.name)}">+</button></div></td>
-    </tr>`).join('')}
-    </tbody></table>`;
+    <p class="muted" style="margin:0 0 12px">After the game, the coaches choose who earned the playmaker sticker. Pick the player(s), set the date, and Save. Totals add up across the whole season.</p>
+    <div class="pmentry">
+      <div class="lbl">Add playmaker(s)</div>
+      ${rows}
+      <button class="btn ghost sm" id="pmAdd" type="button">+ Add another</button>
+      <div class="row" style="gap:12px;margin-top:12px;align-items:flex-end">
+        <div><div class="lbl" style="margin-bottom:2px">Date</div><input type="date" id="pmDate" value="${esc(pmDate)}"></div>
+        <button class="btn red sm" id="pmSave" type="button">Save playmaker(s)</button>
+        <span id="pmMsg" class="muted" style="font-size:13px"></span>
+      </div>
+    </div>
+    ${leaders ? `<p class="lead" style="display:inline-block;margin:14px 0 0">\u2605 Season leader${leaders.includes(',') ? 's' : ''}: <b>${esc(leaders)}</b> (${max})</p>` : ''}
+    <table style="margin-top:10px"><thead><tr><th>Player</th><th class="ct">Season total</th></tr></thead><tbody>
+    ${roster.map(p => `<tr><td>${esc(playerLabel(p))}</td><td class="ct">${counts[p.id] || 0}</td></tr>`).join('')}
+    </tbody></table>
+    ${log.length ? `
+      <div class="lbl" style="margin-top:16px">Playmaker log</div>
+      <table><thead><tr><th style="width:120px">Date</th><th>Player</th><th style="width:90px"></th></tr></thead><tbody>
+      ${logSorted.map(e => `<tr><td>${esc(e.d || '')}</td><td>${esc(nameOf(e.p))}</td><td style="text-align:right"><button class="btn ghost sm" data-pmdel="${esc(e.id)}" type="button">Remove</button></td></tr>`).join('')}
+      </tbody></table>` : ''}`;
 }
-async function adjustPlaymaker(pid, d) {
+async function savePlaymakers() {
+  const pids = pmRows.filter(Boolean);
+  const date = ($('#pmDate') && $('#pmDate').value) || todayISO();
+  if (!pids.length) { $('#pmMsg').textContent = 'Pick at least one player.'; return; }
   try {
-    const { data, error } = await sb.rpc('gp_playmaker', { p_code: team.name, p_player: pid, p_delta: d });
+    $('#pmMsg').textContent = 'Saving\u2026';
+    const { data, error } = await sb.rpc('gp_playmaker_add', { p_code: team.name, p_entries: pids.map(p => ({ p, d: date })) });
     if (error) throw error;
-    team.playmakers = data || {};
+    team.playmakers = Array.isArray(data) ? data : [];
+    pmRows = ['']; renderPlaymaker();
+    $('#pmMsg').textContent = 'Saved';
+  } catch (e) { $('#pmMsg').textContent = 'Could not save: ' + (e.message || e); }
+}
+async function removePlaymaker(id) {
+  try {
+    const { data, error } = await sb.rpc('gp_playmaker_remove', { p_code: team.name, p_id: id });
+    if (error) throw error;
+    team.playmakers = Array.isArray(data) ? data : [];
     renderPlaymaker();
-  } catch (e) { flash('Could not save: ' + (e.message || e), true); }
+  } catch (e) { flash('Could not remove: ' + (e.message || e), true); }
 }
 
 // ---- save ----
@@ -166,6 +217,7 @@ function render() {
   $('#app').style.display = '';
   $('#barTeam').textContent = `${team.name} \u00B7 ${team.division}`;
   plan = team.plan && typeof team.plan === 'object' ? team.plan : {};
+  pmRows = ['']; pmDate = '';
   renderPlaymaker();
   $('#fold').innerHTML = foldFull();
 }
@@ -186,11 +238,22 @@ async function openTeam(code) {
 
 // ---- events ----
 $('#tcForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#tc').value.trim(); if (v) openTeam(v); });
-$('#fold').addEventListener('input', e => {
+const foldChange = e => {
   const c = e.target.closest('[data-plan]'); if (c) { plan[c.dataset.plan] = c.value; markDirty(); return; }
   const g = e.target.closest('[data-sec]'); if (g) { setCell(g.dataset.sec, +g.dataset.r, +g.dataset.c, g.value); }
+};
+$('#fold').addEventListener('input', foldChange);
+$('#fold').addEventListener('change', foldChange);
+$('#pmBox').addEventListener('change', e => {
+  const s = e.target.closest('.pmsel'); if (s) { pmRows[+s.dataset.i] = s.value; return; }
+  if (e.target.id === 'pmDate') { pmDate = e.target.value; }
 });
-$('#pmBox').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (b) adjustPlaymaker(b.dataset.pm, +b.dataset.d); });
+$('#pmBox').addEventListener('click', e => {
+  if (e.target.id === 'pmAdd') { pmRows.push(''); renderPlaymaker(); return; }
+  const rm = e.target.closest('[data-pmrmrow]'); if (rm) { pmRows.splice(+rm.dataset.pmrmrow, 1); if (!pmRows.length) pmRows = ['']; renderPlaymaker(); return; }
+  if (e.target.id === 'pmSave') { savePlaymakers(); return; }
+  const del = e.target.closest('[data-pmdel]'); if (del) { removePlaymaker(del.dataset.pmdel); }
+});
 $('#btnSave').addEventListener('click', save);
 $('#btnPrint').addEventListener('click', async () => { await save(); setTimeout(() => window.print(), 150); });
 $('#btnSwitch').addEventListener('click', async () => { await save(); team = null; try { localStorage.removeItem('gp-team'); } catch {} $('#app').style.display = 'none'; $('#enter').style.display = ''; $('#tc').value = ''; $('#tcMsg').textContent = ''; });
