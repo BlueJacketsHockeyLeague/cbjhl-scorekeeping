@@ -191,7 +191,7 @@ function gameBlock(gi, slots) {
   let h = `<div class="gblock"><div class="gname">Game ${gi + 1}</div>`;
   ['A', 'B', 'C', 'D'].forEach((L, li) => { h += lineRow('Line ' + L, gi, li, slots); });
   h += `<div class="glbl">Goalies (15-min shift max)</div>`;
-  h += pickRow('Goalie', 'gk', 0, gi) + pickRow('Goalie', 'gk', 1, gi);
+  h += pickRow('Goalie', 'gk', 0, gi) + pickRow('Goalie', 'gk', 1, gi) + pickRow('Goalie', 'gk', 2, gi);
   return h + `</div>`;
 }
 function foldSmall(age) {
