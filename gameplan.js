@@ -88,6 +88,20 @@ function gridTable(title, sec, rows, periods) {
   return `<table class="grid"><caption>${esc(title)}</caption>${head}${body}</table>`;
 }
 
+// Grey out a player in the other dropdowns of the same period once they're picked.
+// Columns are keyed by period index (data-c), shared across Forwards/Defense/Goalies,
+// so a player chosen for a period can't be chosen again anywhere in that period.
+function refreshGridAvailability() {
+  const groups = {};
+  document.querySelectorAll('#fold select.cell').forEach(s => { (groups[s.dataset.c] = groups[s.dataset.c] || []).push(s); });
+  Object.values(groups).forEach(group => {
+    const taken = new Set(group.map(s => s.value).filter(Boolean));
+    group.forEach(s => {
+      for (const o of s.options) { if (o.value) o.disabled = taken.has(o.value) && o.value !== s.value; }
+    });
+  });
+}
+
 // ---- full-ice tri-fold (10U/12U/14U) ----
 function foldFull() {
   const age = ageOf(team.division), sh = SHAPE[age] || SHAPE['12'], per = sh.periods;
@@ -95,8 +109,8 @@ function foldFull() {
   const page1 = `
   <div class="sheet"><div class="tri">
     <div class="panel gray"><div class="panel card-white">
-      <p class="off"><b>Official 1</b> Name: ${inp('official1')}</p>
-      <p class="off"><b>Official 2</b> Name: ${inp('official2')}</p>
+      <p class="off"><b>Official 1</b> Name: <span class="wline"></span></p>
+      <p class="off"><b>Official 2</b> Name: <span class="wline"></span></p>
       <div class="lbl" style="margin-top:12px">Communication Points</div>
       <ul>${COMM.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="h-red" style="font-size:18px;margin:14px 0 8px">Goalie tips:</div>
@@ -220,6 +234,7 @@ function render() {
   pmRows = ['']; pmDate = '';
   renderPlaymaker();
   $('#fold').innerHTML = foldFull();
+  refreshGridAvailability();
 }
 async function openTeam(code) {
   $('#tcMsg').textContent = 'Loading\u2026';
@@ -240,7 +255,7 @@ async function openTeam(code) {
 $('#tcForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#tc').value.trim(); if (v) openTeam(v); });
 const foldChange = e => {
   const c = e.target.closest('[data-plan]'); if (c) { plan[c.dataset.plan] = c.value; markDirty(); return; }
-  const g = e.target.closest('[data-sec]'); if (g) { setCell(g.dataset.sec, +g.dataset.r, +g.dataset.c, g.value); }
+  const g = e.target.closest('[data-sec]'); if (g) { setCell(g.dataset.sec, +g.dataset.r, +g.dataset.c, g.value); refreshGridAvailability(); }
 };
 $('#fold').addEventListener('input', foldChange);
 $('#fold').addEventListener('change', foldChange);
