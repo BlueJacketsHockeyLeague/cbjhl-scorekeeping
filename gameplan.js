@@ -42,7 +42,9 @@ const COACHTIPS = `
   </ol>`;
 
 function rinkSVG() {
-  return `<svg viewBox="0 0 300 150" class="rink" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto">
+  // Drawn in landscape (300x150) then rotated 90deg into a portrait 150x300
+  // box so it fills the tall tri-fold panel instead of leaving empty space.
+  const content = `
     <rect x="3" y="3" width="294" height="144" rx="40" fill="#fff" stroke="#1b2a42" stroke-width="2"/>
     <line x1="150" y1="3" x2="150" y2="147" stroke="#c8102e" stroke-width="2"/>
     <line x1="105" y1="3" x2="105" y2="147" stroke="#1f4e9b" stroke-width="2"/>
@@ -52,7 +54,9 @@ function rinkSVG() {
     ${[[45,45],[45,105],[255,45],[255,105]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="#c8102e" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="2" fill="#c8102e"/>`).join('')}
     ${[[122,45],[122,105],[178,45],[178,105]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2" fill="#c8102e"/>`).join('')}
     <path d="M3 63 a12 12 0 0 1 0 24" fill="#dce8f6" stroke="#c8102e" stroke-width="1"/>
-    <path d="M297 63 a12 12 0 0 0 0 24" fill="#dce8f6" stroke="#c8102e" stroke-width="1"/>
+    <path d="M297 63 a12 12 0 0 0 0 24" fill="#dce8f6" stroke="#c8102e" stroke-width="1"/>`;
+  return `<svg viewBox="0 0 150 300" class="rink" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto">
+    <g transform="translate(150,0) rotate(90)">${content}</g>
   </svg>`;
 }
 
