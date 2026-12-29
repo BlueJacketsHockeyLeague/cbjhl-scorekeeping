@@ -246,6 +246,9 @@ function pmCounts() { const c = {}; pmLog().forEach(e => { c[e.p] = (c[e.p] || 0
 function renderPlaymaker() {
   if (!pmDate) pmDate = todayISO();
   const log = pmLog(), counts = pmCounts(), roster = rosterSorted();
+  const dates = [...new Set(log.map(e => e.d).filter(Boolean))].sort();   // award dates, oldest first
+  const fmtMD = d => { const m = String(d).split('-'); return m.length === 3 ? (+m[1]) + '/' + (+m[2]) : d; };
+  const cellCount = (pid, d) => log.filter(e => e.p === pid && e.d === d).length;
   const max = Math.max(0, ...roster.map(p => counts[p.id] || 0));
   const leaders = max > 0 ? roster.filter(p => (counts[p.id] || 0) === max).map(p => p.name).join(', ') : '';
   const rows = pmRows.map((sel, i) => `
@@ -269,9 +272,9 @@ function renderPlaymaker() {
       </div>
     </div>
     ${leaders ? `<p class="lead" style="display:inline-block;margin:14px 0 0">\u2605 Season leader${leaders.includes(',') ? 's' : ''}: <b>${esc(leaders)}</b> (${max})</p>` : ''}
-    <table style="margin-top:10px"><thead><tr><th>Player</th><th class="ct">Season total</th></tr></thead><tbody>
-    ${roster.map(p => `<tr><td>${esc(playerLabel(p))}</td><td class="ct">${counts[p.id] || 0}</td></tr>`).join('')}
-    </tbody></table>
+    <div style="overflow-x:auto;margin-top:10px"><table class="matrix"><thead><tr><th>Player</th>${dates.map(d => `<th>${esc(fmtMD(d))}</th>`).join('')}<th class="tot">Total</th></tr></thead><tbody>
+    ${roster.map(p => `<tr><td>${esc(playerLabel(p))}</td>${dates.map(d => { const c = cellCount(p.id, d); return `<td>${c ? c : ''}</td>`; }).join('')}<td class="tot">${counts[p.id] || 0}</td></tr>`).join('')}
+    </tbody></table></div>
     ${log.length ? `
       <div class="lbl" style="margin-top:16px">Playmaker log</div>
       <table><thead><tr><th style="width:120px">Date</th><th>Player</th><th style="width:90px"></th></tr></thead><tbody>
