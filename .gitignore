@@ -1,3 +1,9 @@
 private/
 *.csv
 .DS_Store
+
+# Roster data with players' names/IDs — never commit (goes straight to Supabase)
+gameday-rosters.sql
+roster-refresh.sql
+private/
+*.csv

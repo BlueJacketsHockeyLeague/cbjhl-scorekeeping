@@ -134,7 +134,7 @@ async function fetchAll(table, cols) {
 async function loadAdmin() {
   const [c, t, g] = await Promise.all([sb.from('config').select('data').eq('id', 1).maybeSingle(), fetchAll('teams', 'id,data'), fetchAll('games', 'id,code,status,data')]);
   cfg = { season: '', divisions: [], rinks: [], ...(chk(c)?.data || {}) };
-  teams = {}; t.forEach(r => { teams[r.id] = normTeam(r.id, r.data); });
+  teams = {}; t.forEach(r => { if (r.data && r.data.gp_only) return; teams[r.id] = normTeam(r.id, r.data); }); // gp_only teams (6U/8U) are game-plan only, hidden from scorekeeping
   games = {}; g.forEach(r => { games[r.id] = rowGame(r); });
   loaded.admin = true;
 }

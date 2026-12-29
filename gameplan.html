@@ -87,7 +87,21 @@ input,textarea{font:inherit;color:var(--ink)}
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'><path d='M0 0l4 6 4-6z' fill='%2353627a'/></svg>");
   background-repeat:no-repeat;background-position:right 2px center}
 .grid .cell:focus{outline:0;border-bottom-color:var(--red)}
-.grid .cellname{display:none}
+.cellname{display:none}
+
+/* 6U/8U cross-ice line blocks */
+.gblock{margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.gname{color:var(--red);font-weight:800;font-size:15px;margin-bottom:4px}
+.glbl{color:var(--navy);font-weight:700;font-size:12px;margin:6px 0 2px}
+.pickrow{display:flex;align-items:center;gap:8px;margin:3px 0}
+.pickrow .pl{flex:none;width:52px;font-size:12px;font-weight:700;color:var(--navy)}
+.pickrow .cell{flex:1;min-width:0;border:0;border-bottom:1px solid var(--line);background:transparent;padding:4px 18px 4px 2px;font:inherit;font-size:13px;color:var(--ink);
+  -webkit-appearance:none;appearance:none;border-radius:0;cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'><path d='M0 0l4 6 4-6z' fill='%2353627a'/></svg>");
+  background-repeat:no-repeat;background-position:right 2px center}
+.pickrow .cell:focus{outline:0;border-bottom-color:var(--red)}
+.crossice{display:block;width:auto;height:auto;max-width:100%;max-height:260px;margin:6px auto 0}
+.pentbl b{color:var(--red)}
 
 /* rink diagrams page 2 */
 .rinks{display:flex;gap:14px;padding:16px}
@@ -136,9 +150,13 @@ input,textarea{font:inherit;color:var(--ink)}
   .grid th{font-size:10.5px}
   .grid td{padding:0 2px;vertical-align:bottom}
   /* in print, show the chosen player's full (wrapping) name instead of the dropdown */
-  .grid .cell{display:none}
-  .grid .cellname{display:block;white-space:normal;overflow-wrap:anywhere;font-size:10.5px;line-height:1.18;
+  .cell{display:none!important}
+  .cellname{display:block;white-space:normal;overflow-wrap:anywhere;font-size:10.5px;line-height:1.18;
     min-height:1.25em;border-bottom:1px solid #999;padding:1px 2px}
+  .pickrow{align-items:flex-end}
+  .pickrow .cellname{flex:1}
+  .gblock{break-inside:avoid;padding:6px 8px;margin-bottom:7px}
+  .crossice{max-height:2.4in}
   .field{border-bottom:1px solid #999}
   .off .wline{border-bottom:1px solid #999}
   .notesbox{border:1px solid #999;min-height:2.4in}
@@ -179,8 +197,8 @@ input,textarea{font:inherit;color:var(--ink)}
 
 </div>
 
-<script src="config.js?v=202612282207"></script>
+<script src="config.js?v=202612282222"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js"></script>
-<script src="gameplan.js?v=202612282207"></script>
+<script src="gameplan.js?v=202612282222"></script>
 </body>
 </html>

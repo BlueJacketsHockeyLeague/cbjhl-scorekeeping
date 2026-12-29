@@ -148,6 +148,94 @@ function foldFull() {
   return page1 + page2;
 }
 
+// ---- 6U / 8U cross-ice game plan (lines A-D per game, with a fishbowl) ----
+const GAMES68 = { '6': 4, '8': 2 };
+const ROT68 = [
+  'Even lines \u2014 3 lines: game \u2192 fishbowl \u2192 resting. 4 lines: game \u2192 fishbowl \u2192 fishbowl \u2192 resting.',
+  'Uneven lines \u2014 number the players 1, 2, 3, \u2026 and start 1-2, 3-4, 5-6, 7-1, etc.',
+  'Players wait in the fishbowl until they are next up into the game.'];
+const SKILLS8 = ['Offensive positioning: getting open and getting to the net.', 'Defensive positioning: protect the net, cover open players, keep the puck on your stick.'];
+const GAMEDAYTIPS68 = [
+  'Safety first \u2014 if you see something dangerous, stop play immediately.',
+  'Watch behind you: players are in the fishbowl, so stand with your back to the wall.',
+  'Talk with the other team\u2019s coaches to set the player split for the game.',
+  'Have lines set before getting on the ice, and make sure players know where to go.'];
+const GOALIE68 = ['Have players use their normal stick while playing goalie.', 'Focus on stopping the puck \u2014 no need to over-coach.', 'Rotate multiple players per day, no more than 15 minutes in net.'];
+const PENALTIES68 = [
+  ['Tripping', 'placing a stick, knee, foot, arm, hand or elbow so an opponent loses balance or falls.'],
+  ['Slashing', 'swinging a stick at an opponent, whether or not contact is made.'],
+  ['Body Check', 'intentional physical contact with shoulder, forearm or torso to gain possession.'],
+  ['Boarding', 'pushing, tripping or checking an opponent dangerously into the boards.'],
+  ['Interference', 'using the body to impede a player who does not have the puck.'],
+  ['High Sticking', 'carrying the stick above an opponent\u2019s shoulders and making contact.']];
+
+function crossIceSVG(age) {
+  const base = `<rect x="3" y="3" width="154" height="294" rx="34" fill="#fff" stroke="#1b2a42" stroke-width="2"/>`;
+  const dash = `stroke="#1f4e9b" stroke-width="1.4" stroke-dasharray="5 4"`;
+  let zones, labels;
+  if (age === '6') {
+    zones = `<line x1="80" y1="6" x2="80" y2="294" ${dash}/><line x1="6" y1="150" x2="154" y2="150" ${dash}/>`;
+    labels = [['Game 1', 43, 84], ['Game 2', 117, 84], ['Game 3', 43, 224], ['Game 4', 117, 224], ['Fishbowl', 80, 145]];
+  } else {
+    zones = `<line x1="6" y1="110" x2="154" y2="110" ${dash}/><line x1="6" y1="190" x2="154" y2="190" ${dash}/>`;
+    labels = [['Game 1', 80, 62], ['Fishbowl', 80, 153], ['Game 2', 80, 246]];
+  }
+  const circ = `<circle cx="80" cy="150" r="20" fill="none" stroke="#c8102e" stroke-width="1.2"/><circle cx="80" cy="150" r="2" fill="#c8102e"/>`;
+  const txt = labels.map(([t, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="9" font-weight="700" fill="#041e42">${esc(t)}</text>`).join('');
+  return `<svg viewBox="0 0 160 300" class="crossice" xmlns="http://www.w3.org/2000/svg">${base}${zones}${circ}${txt}</svg>`;
+}
+function pickRow(label, sec, r, c) {
+  const v = cellVal(sec, r, c);
+  return `<div class="pickrow"><span class="pl">${esc(label)}</span><select class="cell" data-sec="${sec}" data-r="${r}" data-c="${c}">${playerOptions(v)}</select><span class="cellname">${esc(labelFor(v))}</span></div>`;
+}
+function gameBlock(gi) {
+  let h = `<div class="gblock"><div class="gname">Game ${gi + 1}</div>`;
+  ['A', 'B', 'C', 'D'].forEach((L, ri) => { h += pickRow('Line ' + L, 'ln', ri, gi); });
+  h += `<div class="glbl">Goalies (15-min shift max)</div>`;
+  h += pickRow('Goalie', 'gk', 0, gi) + pickRow('Goalie', 'gk', 1, gi);
+  return h + `</div>`;
+}
+function foldSmall(age) {
+  const n = GAMES68[age] || 2, half = Math.ceil(n / 2);
+  const inp = (key, ph) => `<input class="field" data-plan="${key}" value="${esc(plan[key] || '')}" placeholder="${esc(ph || '')}">`;
+  const games = []; for (let i = 0; i < n; i++) games.push(gameBlock(i));
+  const tips = age === '8'
+    ? `<div class="h-red" style="font-size:18px">Skills to Focus On</div><ul>${SKILLS8.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="h-red" style="font-size:18px;margin-top:12px">Rotation Tips</div><ul>${ROT68.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+    : `<div class="h-red" style="font-size:18px">Rotation Tips</div><ul>${ROT68.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const page1 = `
+  <div class="sheet"><div class="tri">
+    <div class="panel gray"><div class="panel card-white">
+      ${tips}
+      <div class="lbl" style="margin-top:12px">Notes</div>
+      <textarea class="notesbox" data-plan="notes" style="min-height:200px" placeholder="Game-day notes\u2026">${esc(plan.notes || '')}</textarea>
+    </div></div>
+    <div class="panel">
+      <div class="hdrwrap"><div><div class="h-red">${esc(age)}U GAME DAY</div><div style="color:var(--navy);font-weight:700;margin-top:2px">Coaches Tri-Fold</div></div><img src="img/logo-shield.png" alt=""></div>
+      <div class="row" style="gap:10px;margin:8px 0 12px"><div style="flex:1"><div class="lbl" style="margin-bottom:2px">Date</div>${inp('date')}</div><div style="flex:1"><div class="lbl" style="margin-bottom:2px">Rink</div>${inp('rink')}</div></div>
+      ${games.slice(0, half).join('')}
+    </div>
+    <div class="panel">
+      ${games.slice(half).join('')}
+      <div class="lbl" style="margin-top:4px">Cross-ice setup</div>
+      ${crossIceSVG(age)}
+    </div>
+  </div></div>`;
+  const page2 = `
+  <div class="sheet"><div class="tri">
+    <div class="panel gray"><div class="panel card-white">
+      <div class="h-red" style="font-size:18px">Game Day Tips</div><ul>${GAMEDAYTIPS68.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="h-red" style="font-size:18px;margin-top:12px">Goalie Tips</div><ul>${GOALIE68.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    </div></div>
+    <div class="panel gray"><div class="panel card-white coachtips">${COACHTIPS}</div></div>
+    <div class="panel gray"><div class="panel card-white">
+      <div class="h-red" style="font-size:18px">Common Penalties</div>
+      <p style="font-size:12px;margin:4px 0 8px">There are no formal penalties in ${esc(age)}U, but it helps to teach players not to commit them.</p>
+      <div class="pentbl">${PENALTIES68.map(([t, d]) => `<p style="font-size:12px;margin:0 0 6px"><b>${esc(t)}:</b> ${esc(d)}</p>`).join('')}</div>
+    </div></div>
+  </div></div>`;
+  return page1 + page2;
+}
+
 // ---- playmaker (running log that accumulates across games) ----
 let pmRows = [''];   // player ids currently being entered
 let pmDate = '';     // date for the batch being entered
@@ -234,7 +322,8 @@ function render() {
   plan = team.plan && typeof team.plan === 'object' ? team.plan : {};
   pmRows = ['']; pmDate = '';
   renderPlaymaker();
-  $('#fold').innerHTML = foldFull();
+  const age = ageOf(team.division);
+  $('#fold').innerHTML = (age === '6' || age === '8') ? foldSmall(age) : foldFull();
   refreshGridAvailability();
 }
 async function openTeam(code) {
@@ -243,7 +332,7 @@ async function openTeam(code) {
     const { data, error } = await sb.rpc('gp_team', { p_code: code });
     if (error) throw error;
     const age = ageOf(data.division);
-    if (!['10', '12', '14'].includes(age)) { $('#tcMsg').textContent = `${data.name} is ${data.division}. The 6U and 8U tri-folds aren't available yet.`; return; }
+    if (!['6', '8', '10', '12', '14'].includes(age)) { $('#tcMsg').textContent = `${data.name} is ${data.division}, which doesn't have a game-day tri-fold.`; return; }
     team = data; dirty = false;
     try { localStorage.setItem('gp-team', team.name); } catch {}
     render();

@@ -70,7 +70,7 @@ create or replace function public.public_board() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'config', coalesce((select jsonb_build_object('season', data->'season', 'divisions', data->'divisions') from public.config where id = 1), '{}'::jsonb),
-    'teams', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', data->>'name', 'division', data->>'division')) from public.teams), '[]'::jsonb),
+    'teams', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', data->>'name', 'division', data->>'division')) from public.teams where coalesce(data->>'gp_only','') <> 'true'), '[]'::jsonb),
     'games', coalesce((select jsonb_agg(jsonb_build_object(
         'id', g.id, 'status', g.status,
         'division', g.data->>'division', 'homeId', g.data->>'homeId', 'awayId', g.data->>'awayId',
