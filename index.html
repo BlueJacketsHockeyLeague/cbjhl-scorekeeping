@@ -95,6 +95,7 @@ main{padding-block:24px 64px}
 .acts .btn{min-height:56px;font-size:17px}
 @media(max-width:560px){.acts{grid-template-columns:1fr}}
 .ev{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev.pbrk{border-top:4px solid var(--red)}.ev:has(+ .pbrk){border-bottom:0}
 .ev .t{font-family:"Barlow Condensed";font-size:20px;line-height:1.1}
 .ev .k{font-weight:700}.ev .k.g{color:var(--ok)}.ev .k.p{color:var(--redink)}
 .sigs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
@@ -427,8 +428,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612291101"></script>
+<script src="config.js?v=202612291104"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612291101"></script>
+<script src="app.js?v=202612291104"></script>
 </body>
 </html>
