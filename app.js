@@ -547,7 +547,7 @@ function refreshGame() {
   $('#gDone').classList.toggle('hide', !(g.status === 'final' && !isAdmin));
   const cap = $('#gCap'), ps = pubScore(g), lop = g.status === 'live' && Math.abs(s.home - s.away) > MAX_DIFF;
   cap.classList.toggle('hide', !lop);
-  if (lop) cap.innerHTML = `<b>Keep scoring the real score</b> — enter every goal as it happens. The public scoreboard and standings show a margin of no more than ${MAX_DIFF} goals. Right now the public sees <b>${esc(side(g, 'away'))} ${ps.away} \u2013 ${esc(side(g, 'home'))} ${ps.home}</b> (actual ${s.away}\u2013${s.home}).`;
+  if (lop) cap.innerHTML = `<b>${MAX_DIFF} goal limit reached.</b> Please keep track of the full score here, but remember to only display a ${MAX_DIFF} goal difference on the scoreboard. Displayed score: <b>${ps.away}-${ps.home}</b>`;
   lockBanner();
   $('#gReset').classList.toggle('hide', !((g.status === 'live' && skHolder) || (g.status === 'final' && isAdmin)));
   $('#gSheet').classList.toggle('hide', !(g.status === 'final' || (isAdmin && g.status === 'live')));
