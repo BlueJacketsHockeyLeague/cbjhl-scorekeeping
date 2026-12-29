@@ -67,6 +67,7 @@ function rosterSorted() {
 }
 const playerLabel = p => (p.num ? '#' + p.num + ' ' : '') + p.name;
 const playerById = id => (team.roster || []).find(p => String(p.id) === String(id));
+const labelFor = id => { const p = playerById(id); return p ? playerLabel(p) : ''; };
 // <option> list for a player dropdown, with `sel` pre-selected.
 function playerOptions(sel) {
   return `<option value="">\u2014</option>` + rosterSorted().map(p =>
@@ -83,7 +84,7 @@ function gridTable(title, sec, rows, periods) {
   let body = '';
   for (let r = 0; r < rows; r++) {
     body += '<tr>' + (periods ? '<td></td>' : '') + cols.map((_, c) =>
-      `<td><select class="cell" data-sec="${sec}" data-r="${r}" data-c="${c}">${playerOptions(cellVal(sec, r, c))}</select></td>`).join('') + '</tr>';
+      `<td><select class="cell" data-sec="${sec}" data-r="${r}" data-c="${c}">${playerOptions(cellVal(sec, r, c))}</select><span class="cellname">${esc(labelFor(cellVal(sec, r, c)))}</span></td>`).join('') + '</tr>';
   }
   return `<table class="grid"><caption>${esc(title)}</caption>${head}${body}</table>`;
 }
@@ -109,8 +110,8 @@ function foldFull() {
   const page1 = `
   <div class="sheet"><div class="tri">
     <div class="panel gray"><div class="panel card-white">
-      <p class="off"><b>Official 1</b> Name: <span class="wline"></span></p>
-      <p class="off"><b>Official 2</b> Name: <span class="wline"></span></p>
+      <p class="off"><span class="who"><b>Official 1</b> Name:</span><span class="wline"></span></p>
+      <p class="off"><span class="who"><b>Official 2</b> Name:</span><span class="wline"></span></p>
       <div class="lbl" style="margin-top:12px">Communication Points</div>
       <ul>${COMM.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="h-red" style="font-size:18px;margin:14px 0 8px">Goalie tips:</div>
@@ -255,7 +256,11 @@ async function openTeam(code) {
 $('#tcForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#tc').value.trim(); if (v) openTeam(v); });
 const foldChange = e => {
   const c = e.target.closest('[data-plan]'); if (c) { plan[c.dataset.plan] = c.value; markDirty(); return; }
-  const g = e.target.closest('[data-sec]'); if (g) { setCell(g.dataset.sec, +g.dataset.r, +g.dataset.c, g.value); refreshGridAvailability(); }
+  const g = e.target.closest('[data-sec]'); if (g) {
+    setCell(g.dataset.sec, +g.dataset.r, +g.dataset.c, g.value);
+    const span = g.parentElement.querySelector('.cellname'); if (span) span.textContent = labelFor(g.value);
+    refreshGridAvailability();
+  }
 };
 $('#fold').addEventListener('input', foldChange);
 $('#fold').addEventListener('change', foldChange);

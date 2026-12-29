@@ -69,8 +69,9 @@ input,textarea{font:inherit;color:var(--ink)}
 .panel p{font-size:13px;line-height:1.5;margin:0 0 8px}
 .panel ul{margin:0 0 10px 18px;padding:0;font-size:13px;line-height:1.5}
 .tip-s{color:var(--navy);font-style:italic}
-.off input{display:inline-block;width:62%}
-.off .wline{display:inline-block;width:60%;border-bottom:1.5px solid var(--line);height:1.1em;vertical-align:bottom}
+.off{display:flex;align-items:baseline;gap:8px}
+.off .who{white-space:nowrap}
+.off .wline{flex:1;border-bottom:1.5px solid var(--line);height:1.1em}
 .notesbox{border:1.5px solid var(--line);border-radius:8px;min-height:360px;width:100%;resize:vertical;padding:10px}
 .hdrwrap{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .hdrwrap img{width:62px;height:62px;flex:none}
@@ -85,6 +86,7 @@ input,textarea{font:inherit;color:var(--ink)}
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'><path d='M0 0l4 6 4-6z' fill='%2353627a'/></svg>");
   background-repeat:no-repeat;background-position:right 2px center}
 .grid .cell:focus{outline:0;border-bottom-color:var(--red)}
+.grid .cellname{display:none}
 
 /* rink diagrams page 2 */
 .rinks{display:flex;gap:14px;padding:16px}
@@ -105,13 +107,13 @@ input,textarea{font:inherit;color:var(--ink)}
   .wrap{max-width:none;margin:0;padding:0}
   #enter,#bar,.pm,.noprint{display:none!important}
   #fold{background:#fff}
-  /* letter landscape minus 0.3in margins = 7.9in tall; keep just under so each
-     sheet lands on exactly one physical page and never spills to a second */
-  .sheet{border:0;border-radius:0;margin:0;max-width:none;width:100%;height:7.8in;overflow:hidden;
-    break-after:page;page-break-after:always}
-  .sheet:last-child{break-after:auto;page-break-after:auto}
-  .tri{height:100%;break-inside:avoid}
-  .panel{min-height:0;height:100%;overflow:hidden;break-inside:avoid}
+  /* Each sheet sizes to its own content (no forced full-page height, so the fold
+     lines can't run past the page onto a blank sheet). A page break goes BEFORE
+     each sheet after the first, and each sheet is kept whole. */
+  .sheet{border:0;border-radius:0;margin:0;max-width:none;width:100%;break-inside:avoid;page-break-inside:avoid}
+  .sheet + .sheet{break-before:page;page-break-before:always}
+  .tri{break-inside:avoid}
+  .panel{min-height:0;break-inside:avoid}
   .panel.card-white{height:auto}
   /* trim dense text a touch so a full panel fits one page without clipping */
   .panel{padding:14px 14px}
@@ -124,13 +126,16 @@ input,textarea{font:inherit;color:var(--ink)}
   .grid{margin-bottom:3px}
   .grid caption{font-size:12px;padding:3px 0 1px}
   .grid th{font-size:10.5px}
-  .grid td{padding:0 2px}
-  .grid .cell{font-size:11px;border-bottom:1px solid #999;background-image:none;padding:2px 2px}
+  .grid td{padding:0 2px;vertical-align:bottom}
+  /* in print, show the chosen player's full (wrapping) name instead of the dropdown */
+  .grid .cell{display:none}
+  .grid .cellname{display:block;white-space:normal;overflow-wrap:anywhere;font-size:10.5px;line-height:1.18;
+    min-height:1.25em;border-bottom:1px solid #999;padding:1px 2px}
   .field{border-bottom:1px solid #999}
   .off .wline{border-bottom:1px solid #999}
-  .notesbox{border:1px solid #999;min-height:2.5in}
-  .rinks{height:100%;padding:0.18in;align-items:center}
-  .rink svg{max-height:7.2in;width:auto;max-width:100%}
+  .notesbox{border:1px solid #999;min-height:2.4in}
+  .rinks{padding:0.18in;align-items:flex-start}
+  .rink svg{max-height:6.7in;width:auto;max-width:100%}
   textarea{overflow:hidden}
 }
 </style>
@@ -166,8 +171,8 @@ input,textarea{font:inherit;color:var(--ink)}
 
 </div>
 
-<script src="config.js?v=202612282150"></script>
+<script src="config.js?v=202612282158"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js"></script>
-<script src="gameplan.js?v=202612282150"></script>
+<script src="gameplan.js?v=202612282158"></script>
 </body>
 </html>
