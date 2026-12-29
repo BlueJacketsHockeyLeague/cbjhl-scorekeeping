@@ -46,7 +46,7 @@ const gameLink = code => location.origin + location.pathname + '#code-' + code;
 const sb = (C.supabaseUrl && C.supabaseAnonKey && window.supabase) ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
 let isAdmin = false, adminUid = '', adminErr = '';
 let board = { config: {}, teams: [], games: [] };
-let cfg = { season: '', divisions: [], rinks: [] }, teams = {}, games = {};
+let cfg = { season: '', divisions: [], rinks: [] }, teams = {}, games = {}, gpGk = [];
 let sk = null; // { code, id, game, homeTeam, awayTeam, sigs }
 let upAll = false; // Scores page: show every upcoming game for the chosen division or team
 let skHolder = false; // this device is the active scorer for sk's game
@@ -134,7 +134,13 @@ async function fetchAll(table, cols) {
 async function loadAdmin() {
   const [c, t, g] = await Promise.all([sb.from('config').select('data').eq('id', 1).maybeSingle(), fetchAll('teams', 'id,data'), fetchAll('games', 'id,code,status,data')]);
   cfg = { season: '', divisions: [], rinks: [], ...(chk(c)?.data || {}) };
-  teams = {}; t.forEach(r => { if (r.data && r.data.gp_only) return; teams[r.id] = normTeam(r.id, r.data); }); // gp_only teams (6U/8U) are game-plan only, hidden from scorekeeping
+  // gp_only teams (6U/8U) are game-plan only, hidden from scorekeeping — but their
+  // goalie-reps log feeds the 6U/8U goalie report, so keep those aside.
+  teams = {}; gpGk = [];
+  t.forEach(r => {
+    if (r.data && r.data.gp_only) { if (['6', '8'].includes(ageOf(r.data.division || ''))) gpGk.push(normTeam(r.id, r.data)); return; }
+    teams[r.id] = normTeam(r.id, r.data);
+  });
   games = {}; g.forEach(r => { games[r.id] = rowGame(r); });
   loaded.admin = true;
 }
@@ -1054,7 +1060,44 @@ function renderPart() {
   $('#rGk').innerHTML = !gkAll.n ? '<div class="empty">No games with lineups in this date range yet.</div>' : tbl(gk, gkAll, GK_COLS) + '<p class="small muted">Red marks divisions where some games had no goalie marked. "Sub in goal" counts games where a league-approved sub was marked as a goalie. "Different goalies per team" is how many players each team has marked in goal, on average.</p>';
   $('#rPart').innerHTML = !all.n ? '<div class="empty">No games with lineups in this date range yet. Participation is recorded once games are scored in the app.</div>'
     : `<div class="card scroll"><table class="rep"><thead><tr><th>Division</th>${PART_COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rows, all].map((r, i) => `<tr${i === rows.length ? ' class="tot"' : r.age ? ' class="age"' : ''}><td>${esc(r.label)}</td>${PART_COLS.map(([k, , f]) => `<td class="n">${f(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  renderGoalieReport();
   renderPlayers();
+}
+
+/* ---------- 6U/8U goalie-reps report (from the game-plan goalie tracker) ---------- */
+// One row per team: roster size, how many have played goalie, game days, reps, averages.
+function gkPlanRow(t, fr, to) {
+  const log = (Array.isArray(t.goalies_log) ? t.goalies_log : []).filter(e => (!fr || e.d >= fr) && (!to || e.d <= to));
+  const roster = t.roster || [], rosterIds = new Set(roster.map(p => String(p.id)));
+  const played = new Set(log.map(e => String(e.p)).filter(id => rosterIds.has(id)));
+  const days = new Set(log.map(e => e.d).filter(Boolean));
+  return { team: t.name, div: t.division, roster: roster.length, played: played.size, days: days.size, reps: log.length,
+    pct: roster.length ? played.size / roster.length : null, avgPerDay: days.size ? log.length / days.size : null, never: roster.length - played.size };
+}
+function gkPlanTotal(label, list, age) {
+  const sum = k => list.reduce((a, r) => a + (r[k] || 0), 0);
+  const roster = sum('roster'), played = sum('played'), days = sum('days'), reps = sum('reps');
+  return { team: label, roster, played, days, reps, pct: roster ? played / roster : null, avgPerDay: days ? reps / days : null, never: roster - played, age };
+}
+const GKP_COLS = [['roster', 'Roster', v => v], ['played', 'Have played goalie', v => v], ['pct', '% of roster', v => v == null ? '–' : Math.round(v * 100) + '%'],
+  ['never', 'Never in goal', v => v], ['days', 'Game days logged', v => v], ['reps', 'Total goalie reps', v => v], ['avgPerDay', 'Avg goalies / game day', f1]];
+function gkPlanData() {
+  const fr = $('#rFrom').value, to = $('#rTo').value;
+  const rows = gpGk.map(t => gkPlanRow(t, fr, to)).sort((a, b) => String(a.team).localeCompare(String(b.team), undefined, { numeric: true }));
+  const out = [];
+  ['6', '8'].forEach(age => {
+    const ds = rows.filter(r => ageOf(r.div) === age); if (!ds.length) return;
+    out.push(gkPlanTotal(age + 'U total', ds, true)); out.push(...ds);
+  });
+  return { rows: out, all: gkPlanTotal('All 6U/8U teams', rows) };
+}
+function renderGoalieReport() {
+  if (!$('#rGkPlan')) return;
+  if (!gpGk.length) { $('#rGkPlan').innerHTML = '<div class="empty">No 6U/8U teams with a goalie log yet. Coaches log goalies on each team\'s Game Day page.</div>'; return; }
+  const { rows, all } = gkPlanData();
+  if (!all.reps) { $('#rGkPlan').innerHTML = '<div class="empty">No goalie reps logged in this date range yet.</div>'; return; }
+  $('#rGkPlan').innerHTML = `<div class="card scroll"><table class="rep"><thead><tr><th>Team</th>${GKP_COLS.map(([, l]) => `<th class="n">${l}</th>`).join('')}</tr></thead><tbody>${[...rows, all].map((r, i) => `<tr${i === rows.length ? ' class="tot"' : r.age ? ' class="age"' : ''}><td><b>${esc(r.team)}</b></td>${GKP_COLS.map(([k, , f]) => `<td class="n${k === 'never' && r[k] && !r.age && i !== rows.length ? ' hot' : ''}">${esc(f(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="small muted">Red flags teams where some players haven't played goalie yet. "Avg goalies / game day" is total reps divided by the number of days goalies were logged.</p>`;
 }
 function renderPlayers() {
   const ds = $('#rpDiv'), ts = $('#rpTeam'), dv = ds.value; fillDivSelect(ds); if (dv) ds.value = dv; if (!ds.value && ds.options.length) ds.value = ds.options[0].value;
@@ -1079,6 +1122,8 @@ $('#rpDiv').onchange = () => { $('#rpTeam').value = ''; renderPlayers(); };
 $('#rpTeam').onchange = renderPlayers;
 $('#rpCsv').onclick = () => { const { rows, all, gk, gkAll } = partRows(); const plain = v => typeof v === 'number' ? v : String(v).replace(/<[^>]+>/g, '');
   download('Participation.csv', toCsv([['Division', ...PART_COLS.map(([, l]) => l)], ...[...rows, all].map(r => [r.label, ...PART_COLS.map(([k, , f]) => f(r[k]))]), [], ['Goalies'], ['Division', ...GK_COLS.map(([, l]) => l)], ...[...gk, gkAll].map(r => [r.label, ...GK_COLS.map(([k]) => k === 'avg' || k === 'diff' ? f1(r[k]) : r[k])])])); };
+$('#rGkCsv').onclick = () => { const { rows, all } = gkPlanData(); if (!all.reps) { toast('No goalie reps in this range yet.'); return; }
+  download('6U-8U goalie rotation.csv', toCsv([['Team', ...GKP_COLS.map(([, l]) => l)], ...[...rows, all].map(r => [r.team, ...GKP_COLS.map(([k, , f]) => k === 'pct' ? (r.pct == null ? '' : Math.round(r.pct * 100) + '%') : k === 'avgPerDay' ? f1(r[k]) : r[k])])])); };
 $('#rpTCsv').onclick = () => { const t = teams[$('#rpTeam').value]; if (!t) { toast('Choose a team first.'); return; } const r = teamDetail(t);
   download(`Participation ${t.name}.csv`, toCsv([['Type', 'Number', 'Name', 'Games', 'Out of', 'Percent', 'Scratched', 'In goal', 'Subbed for other teams'], ...r.players.map(p => ['Player', p.num || '', p.name, p.gp, r.n, pctF(p.gp, r.n), p.scr, p.gkG, p.subFor]), ...r.coaches.map(c => ['Coach', '', c.name, c.gp, r.coN, pctF(c.gp, r.coN), '', '', ''])])); };
 // "Clear filters" on every page that has filters. The button is greyed out when nothing is filtered.

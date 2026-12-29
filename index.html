@@ -378,6 +378,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   <div id="rPart"></div>
   <h3 class="sec">Goalies</h3>
   <div id="rGk"></div>
+  <div class="vhead sec" style="margin-bottom:6px"><h3 style="margin:0">6U / 8U goalie rotation</h3><button class="btn navy" id="rGkCsv">Export CSV</button></div>
+  <p class="muted small" style="margin-top:0">From the Game Day goalie-reps tracker (6U and 8U teams aren't scored in the app). Uses the From/To dates above.</p>
+  <div id="rGkPlan"></div>
   <h3 class="sec">Players and coaches by team</h3>
   <div class="card flt">
     <div><label for="rpDiv">Division</label><select id="rpDiv"></select></div>
@@ -424,8 +427,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612282125"></script>
+<script src="config.js?v=202612282300"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612282125"></script>
+<script src="app.js?v=202612282300"></script>
 </body>
 </html>
