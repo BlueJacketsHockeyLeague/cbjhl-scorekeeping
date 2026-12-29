@@ -97,7 +97,7 @@ input,textarea{font:inherit;color:var(--ink)}
 .coachtips ol{padding-left:18px}
 .coachtips .n{color:var(--red);font-weight:800}
 
-@media(max-width:760px){.tri{grid-template-columns:1fr}.panel{border-right:0;border-bottom:1px solid var(--line)}.rinks{flex-direction:column}}
+@media screen and (max-width:760px){.tri{grid-template-columns:1fr}.panel{border-right:0;border-bottom:1px solid var(--line)}.rinks{flex-direction:column}}
 
 /* ---- Print: landscape tri-fold, one page per sheet ---- */
 @media print{
@@ -112,8 +112,11 @@ input,textarea{font:inherit;color:var(--ink)}
      each sheet after the first, and each sheet is kept whole. */
   .sheet{border:0;border-radius:0;margin:0;max-width:none;width:100%;break-inside:avoid;page-break-inside:avoid}
   .sheet + .sheet{break-before:page;page-break-before:always}
-  .tri{break-inside:avoid}
-  .panel{min-height:0;break-inside:avoid}
+  /* force the 3-column tri-fold even when printing from a narrow mobile screen */
+  .tri{display:grid;grid-template-columns:1fr 1fr 1fr;break-inside:avoid}
+  .panel{min-height:0;break-inside:avoid;border-right:1px solid var(--line);border-bottom:0}
+  .panel:last-child{border-right:0}
+  .rinks{flex-direction:row}
   .panel.card-white{height:auto}
   /* trim dense text a touch so a full panel fits one page without clipping */
   .panel{padding:14px 14px}
@@ -171,8 +174,8 @@ input,textarea{font:inherit;color:var(--ink)}
 
 </div>
 
-<script src="config.js?v=202612282158"></script>
+<script src="config.js?v=202612282203"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js"></script>
-<script src="gameplan.js?v=202612282158"></script>
+<script src="gameplan.js?v=202612282203"></script>
 </body>
 </html>
