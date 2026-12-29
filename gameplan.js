@@ -89,12 +89,13 @@ function gridTable(title, sec, rows, periods) {
   return `<table class="grid"><caption>${esc(title)}</caption>${head}${body}</table>`;
 }
 
-// Grey out a player in the other dropdowns of the same period once they're picked.
-// Columns are keyed by period index (data-c), shared across Forwards/Defense/Goalies,
-// so a player chosen for a period can't be chosen again anywhere in that period.
+// Grey out a player once they're picked. For 10U+ the scope is one period
+// (so a player can't be chosen twice in the same period, across Fwd/Def/Goalies).
+// For 6U/8U the scope is the whole sheet: a player can be in only one game.
+let uniqScope = 'col';   // 'col' = per period column; 'all' = whole sheet
 function refreshGridAvailability() {
   const groups = {};
-  document.querySelectorAll('#fold select.cell').forEach(s => { (groups[s.dataset.c] = groups[s.dataset.c] || []).push(s); });
+  document.querySelectorAll('#fold select.cell').forEach(s => { const k = uniqScope === 'all' ? 'all' : s.dataset.c; (groups[k] = groups[k] || []).push(s); });
   Object.values(groups).forEach(group => {
     const taken = new Set(group.map(s => s.value).filter(Boolean));
     group.forEach(s => {
@@ -170,19 +171,8 @@ const PENALTIES68 = [
   ['High Sticking', 'carrying the stick above an opponent\u2019s shoulders and making contact.']];
 
 function crossIceSVG(age) {
-  const base = `<rect x="3" y="3" width="154" height="294" rx="34" fill="#fff" stroke="#1b2a42" stroke-width="2"/>`;
-  const dash = `stroke="#1f4e9b" stroke-width="1.4" stroke-dasharray="5 4"`;
-  let zones, labels;
-  if (age === '6') {
-    zones = `<line x1="80" y1="6" x2="80" y2="294" ${dash}/><line x1="6" y1="150" x2="154" y2="150" ${dash}/>`;
-    labels = [['Game 1', 43, 84], ['Game 2', 117, 84], ['Game 3', 43, 224], ['Game 4', 117, 224], ['Fishbowl', 80, 145]];
-  } else {
-    zones = `<line x1="6" y1="110" x2="154" y2="110" ${dash}/><line x1="6" y1="190" x2="154" y2="190" ${dash}/>`;
-    labels = [['Game 1', 80, 62], ['Fishbowl', 80, 153], ['Game 2', 80, 246]];
-  }
-  const circ = `<circle cx="80" cy="150" r="20" fill="none" stroke="#c8102e" stroke-width="1.2"/><circle cx="80" cy="150" r="2" fill="#c8102e"/>`;
-  const txt = labels.map(([t, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="9" font-weight="700" fill="#041e42">${esc(t)}</text>`).join('');
-  return `<svg viewBox="0 0 160 300" class="crossice" xmlns="http://www.w3.org/2000/svg">${base}${zones}${circ}${txt}</svg>`;
+  // League's own cross-ice layout diagram (4 games + fishbowls for 6U, 2 for 8U).
+  return `<img class="crossice" src="img/cross-ice-${esc(age)}u.png" alt="${esc(age)}U cross-ice game layout">`;
 }
 function pickRow(label, sec, r, c) {
   const v = cellVal(sec, r, c);
@@ -323,7 +313,9 @@ function render() {
   pmRows = ['']; pmDate = '';
   renderPlaymaker();
   const age = ageOf(team.division);
-  $('#fold').innerHTML = (age === '6' || age === '8') ? foldSmall(age) : foldFull();
+  const small = (age === '6' || age === '8');
+  uniqScope = small ? 'all' : 'col';
+  $('#fold').innerHTML = small ? foldSmall(age) : foldFull();
   refreshGridAvailability();
 }
 async function openTeam(code) {
