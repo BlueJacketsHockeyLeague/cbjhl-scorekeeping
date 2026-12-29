@@ -30,7 +30,9 @@ begin
       from jsonb_array_elements(coalesce(t.data->'roster','[]'::jsonb)) p), '[]'::jsonb),
     'plan', coalesce(t.data->'gameplan', '{}'::jsonb),
     'playmakers', case when jsonb_typeof(t.data->'playmakers') = 'array'
-                       then t.data->'playmakers' else '[]'::jsonb end);
+                       then t.data->'playmakers' else '[]'::jsonb end,
+    'goalies', case when jsonb_typeof(t.data->'goalies_log') = 'array'
+                    then t.data->'goalies_log' else '[]'::jsonb end);
 end $$;
 
 -- Save the team's game plan (line-up, officials, notes, opponent, date).
@@ -84,6 +86,41 @@ begin
   return cur;
 end $$;
 
+-- Goalie reps are a running LOG like playmakers: each entry { id, p, d }.
+-- Per-player season total = how many entries name that player (6U/8U goalie rotation).
+create or replace function public.gp_goalie_add(p_code text, p_entries jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t public.teams; cur jsonb; add jsonb;
+begin
+  t := public._team_by_code(p_code);
+  cur := case when jsonb_typeof(t.data->'goalies_log') = 'array'
+              then t.data->'goalies_log' else '[]'::jsonb end;
+  add := coalesce((select jsonb_agg(jsonb_build_object(
+      'id', gen_random_uuid()::text,
+      'p',  e->>'p',
+      'd',  left(coalesce(e->>'d',''), 10)))
+    from jsonb_array_elements(p_entries) e
+    where exists (select 1 from jsonb_array_elements(coalesce(t.data->'roster','[]'::jsonb)) r
+                  where r->>'id' = e->>'p')), '[]'::jsonb);
+  cur := cur || add;
+  if jsonb_array_length(cur) > 2000 then raise exception 'Too many goalie entries.'; end if;
+  update public.teams set data = data || jsonb_build_object('goalies_log', cur) where id = t.id;
+  return cur;
+end $$;
+
+create or replace function public.gp_goalie_remove(p_code text, p_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t public.teams; cur jsonb;
+begin
+  t := public._team_by_code(p_code);
+  cur := case when jsonb_typeof(t.data->'goalies_log') = 'array'
+              then t.data->'goalies_log' else '[]'::jsonb end;
+  cur := coalesce((select jsonb_agg(e) from jsonb_array_elements(cur) e
+                   where e->>'id' <> p_id), '[]'::jsonb);
+  update public.teams set data = data || jsonb_build_object('goalies_log', cur) where id = t.id;
+  return cur;
+end $$;
+
 -- Retire the old counter-style function if it exists from an earlier version.
 drop function if exists public.gp_playmaker(text, text, int);
 
@@ -92,3 +129,5 @@ grant execute on function public.gp_team(text) to anon, authenticated;
 grant execute on function public.gp_save(text, jsonb) to anon, authenticated;
 grant execute on function public.gp_playmaker_add(text, jsonb) to anon, authenticated;
 grant execute on function public.gp_playmaker_remove(text, text) to anon, authenticated;
+grant execute on function public.gp_goalie_add(text, jsonb) to anon, authenticated;
+grant execute on function public.gp_goalie_remove(text, text) to anon, authenticated;

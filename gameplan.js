@@ -303,6 +303,68 @@ async function removePlaymaker(id) {
   } catch (e) { flash('Could not remove: ' + (e.message || e), true); }
 }
 
+// ---- goalie reps (6U/8U): running log of who played goalie, by date ----
+let gkRows = [''];
+let gkDate = '';
+function gkLog() { return Array.isArray(team.goalies) ? team.goalies : []; }
+function gkCounts() { const c = {}; gkLog().forEach(e => { c[e.p] = (c[e.p] || 0) + 1; }); return c; }
+function renderGoalies() {
+  if (!gkDate) gkDate = todayISO();
+  const log = gkLog(), counts = gkCounts(), roster = rosterSorted();
+  const dates = [...new Set(log.map(e => e.d).filter(Boolean))].sort();
+  const fmtMD = d => { const m = String(d).split('-'); return m.length === 3 ? (+m[1]) + '/' + (+m[2]) : d; };
+  const cellCount = (pid, d) => log.filter(e => e.p === pid && e.d === d).length;
+  const rows = gkRows.map((sel, i) => `
+    <div class="pmrow row" style="gap:8px;margin-bottom:8px">
+      <select class="gksel" data-i="${i}" aria-label="Goalie player">${playerOptions(sel)}</select>
+      ${gkRows.length > 1 ? `<button class="btn ghost sm" data-gkrmrow="${i}" type="button" aria-label="Remove this row">\u2715</button>` : ''}
+    </div>`).join('');
+  const nameOf = id => { const p = playerById(id); return p ? playerLabel(p) : '(removed player)'; };
+  const logSorted = [...log].sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  $('#gkBox').innerHTML = `
+    <h2>Goalie Reps</h2>
+    <p class="muted" style="margin:0 0 12px">After the game, log who played goalie. Pick the player(s), set the date, and Save. Totals add up across the season so you can keep the rotation fair.</p>
+    <div class="pmentry">
+      <div class="lbl">Add goalie(s)</div>
+      ${rows}
+      <button class="btn ghost sm" id="gkAdd" type="button">+ Add another</button>
+      <div class="row" style="gap:12px;margin-top:12px;align-items:flex-end">
+        <div><div class="lbl" style="margin-bottom:2px">Date</div><input type="date" id="gkDate" value="${esc(gkDate)}"></div>
+        <button class="btn red sm" id="gkSave" type="button">Save goalie(s)</button>
+        <span id="gkMsg" class="muted" style="font-size:13px"></span>
+      </div>
+    </div>
+    <div style="overflow-x:auto;margin-top:14px"><table class="matrix"><thead><tr><th>Player</th>${dates.map(d => `<th>${esc(fmtMD(d))}</th>`).join('')}<th class="tot">Total</th></tr></thead><tbody>
+    ${roster.map(p => `<tr><td>${esc(playerLabel(p))}</td>${dates.map(d => { const c = cellCount(p.id, d); return `<td>${c ? c : ''}</td>`; }).join('')}<td class="tot">${counts[p.id] || 0}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${log.length ? `
+      <div class="lbl" style="margin-top:16px">Goalie log</div>
+      <table><thead><tr><th style="width:120px">Date</th><th>Player</th><th style="width:90px"></th></tr></thead><tbody>
+      ${logSorted.map(e => `<tr><td>${esc(e.d || '')}</td><td>${esc(nameOf(e.p))}</td><td style="text-align:right"><button class="btn ghost sm" data-gkdel="${esc(e.id)}" type="button">Remove</button></td></tr>`).join('')}
+      </tbody></table>` : ''}`;
+}
+async function saveGoalies() {
+  const pids = gkRows.filter(Boolean);
+  const date = ($('#gkDate') && $('#gkDate').value) || todayISO();
+  if (!pids.length) { $('#gkMsg').textContent = 'Pick at least one player.'; return; }
+  try {
+    $('#gkMsg').textContent = 'Saving\u2026';
+    const { data, error } = await sb.rpc('gp_goalie_add', { p_code: team.name, p_entries: pids.map(p => ({ p, d: date })) });
+    if (error) throw error;
+    team.goalies = Array.isArray(data) ? data : [];
+    gkRows = ['']; renderGoalies();
+    $('#gkMsg').textContent = 'Saved';
+  } catch (e) { $('#gkMsg').textContent = 'Could not save: ' + (e.message || e); }
+}
+async function removeGoalie(id) {
+  try {
+    const { data, error } = await sb.rpc('gp_goalie_remove', { p_code: team.name, p_id: id });
+    if (error) throw error;
+    team.goalies = Array.isArray(data) ? data : [];
+    renderGoalies();
+  } catch (e) { flash('Could not remove: ' + (e.message || e), true); }
+}
+
 // ---- save ----
 function markDirty() { dirty = true; $('#saveMsg').textContent = 'Unsaved changes'; clearTimeout(saveTimer); saveTimer = setTimeout(save, 2500); }
 async function save() {
@@ -329,6 +391,10 @@ function render() {
   uniqScope = small ? 'all' : 'col';
   $('#fold').innerHTML = small ? foldSmall(age) : foldFull();
   refreshGridAvailability();
+  // Goalie-reps tracker: 6U/8U only
+  gkRows = ['']; gkDate = '';
+  if (small) { $('#gkBox').style.display = ''; renderGoalies(); }
+  else { $('#gkBox').style.display = 'none'; $('#gkBox').innerHTML = ''; }
 }
 async function openTeam(code) {
   $('#tcMsg').textContent = 'Loading\u2026';
@@ -366,6 +432,16 @@ $('#pmBox').addEventListener('click', e => {
   const rm = e.target.closest('[data-pmrmrow]'); if (rm) { pmRows.splice(+rm.dataset.pmrmrow, 1); if (!pmRows.length) pmRows = ['']; renderPlaymaker(); return; }
   if (e.target.id === 'pmSave') { savePlaymakers(); return; }
   const del = e.target.closest('[data-pmdel]'); if (del) { removePlaymaker(del.dataset.pmdel); }
+});
+$('#gkBox').addEventListener('change', e => {
+  const s = e.target.closest('.gksel'); if (s) { gkRows[+s.dataset.i] = s.value; return; }
+  if (e.target.id === 'gkDate') { gkDate = e.target.value; }
+});
+$('#gkBox').addEventListener('click', e => {
+  if (e.target.id === 'gkAdd') { gkRows.push(''); renderGoalies(); return; }
+  const rm = e.target.closest('[data-gkrmrow]'); if (rm) { gkRows.splice(+rm.dataset.gkrmrow, 1); if (!gkRows.length) gkRows = ['']; renderGoalies(); return; }
+  if (e.target.id === 'gkSave') { saveGoalies(); return; }
+  const del = e.target.closest('[data-gkdel]'); if (del) { removeGoalie(del.dataset.gkdel); }
 });
 $('#btnSave').addEventListener('click', save);
 $('#btnPrint').addEventListener('click', async () => { await save(); setTimeout(() => window.print(), 150); });
