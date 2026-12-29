@@ -178,17 +178,26 @@ function pickRow(label, sec, r, c) {
   const v = cellVal(sec, r, c);
   return `<div class="pickrow"><span class="pl">${esc(label)}</span><select class="cell" data-sec="${sec}" data-r="${r}" data-c="${c}">${playerOptions(v)}</select><span class="cellname">${esc(labelFor(v))}</span></div>`;
 }
-function gameBlock(gi) {
+const LINE_SLOTS = { '6': 2, '8': 3 };   // 6U lines are pairs; 8U lines are groups of 3
+function lineRow(label, gi, li, slots) {
+  let cells = '';
+  for (let s = 0; s < slots; s++) {
+    const r = li * slots + s, v = cellVal('ln', r, gi);
+    cells += `<div class="lcell"><select class="cell" data-sec="ln" data-r="${r}" data-c="${gi}">${playerOptions(v)}</select><span class="cellname">${esc(labelFor(v))}</span></div>`;
+  }
+  return `<div class="lrow"><span class="pl">${esc(label)}</span>${cells}</div>`;
+}
+function gameBlock(gi, slots) {
   let h = `<div class="gblock"><div class="gname">Game ${gi + 1}</div>`;
-  ['A', 'B', 'C', 'D'].forEach((L, ri) => { h += pickRow('Line ' + L, 'ln', ri, gi); });
+  ['A', 'B', 'C', 'D'].forEach((L, li) => { h += lineRow('Line ' + L, gi, li, slots); });
   h += `<div class="glbl">Goalies (15-min shift max)</div>`;
   h += pickRow('Goalie', 'gk', 0, gi) + pickRow('Goalie', 'gk', 1, gi);
   return h + `</div>`;
 }
 function foldSmall(age) {
-  const n = GAMES68[age] || 2, half = Math.ceil(n / 2);
+  const n = GAMES68[age] || 2, half = Math.ceil(n / 2), slots = LINE_SLOTS[age] || 2;
   const inp = (key, ph) => `<input class="field" data-plan="${key}" value="${esc(plan[key] || '')}" placeholder="${esc(ph || '')}">`;
-  const games = []; for (let i = 0; i < n; i++) games.push(gameBlock(i));
+  const games = []; for (let i = 0; i < n; i++) games.push(gameBlock(i, slots));
   const tips = age === '8'
     ? `<div class="h-red" style="font-size:18px">Skills to Focus On</div><ul>${SKILLS8.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="h-red" style="font-size:18px;margin-top:12px">Rotation Tips</div><ul>${ROT68.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
     : `<div class="h-red" style="font-size:18px">Rotation Tips</div><ul>${ROT68.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
