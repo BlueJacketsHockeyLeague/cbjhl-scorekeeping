@@ -13,6 +13,7 @@
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,Helvetica,sans-serif;
 }
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink)}
 .wrap{max-width:1180px;margin:0 auto;padding:18px 14px 60px}
 h1,h2,h3{margin:0}
@@ -104,7 +105,11 @@ input,textarea{font:inherit;color:var(--ink)}
   @page{size:letter landscape;margin:0.3in}
   html,body{background:#fff}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .wrap{max-width:none;margin:0;padding:0}
+  /* Pin the print layout to the physical page width (letter landscape 11in minus
+     0.3in margins = 10.4in). Mobile browsers otherwise lay print out at the narrow
+     screen width, cramming the columns tall enough to spill onto blank pages. */
+  html,body,.wrap,#app,#fold,.sheet{width:10.4in!important;max-width:10.4in!important;min-width:0!important}
+  .wrap{margin:0;padding:0}
   #enter,#bar,.pm,.noprint{display:none!important}
   #fold{background:#fff}
   /* Each sheet sizes to its own content (no forced full-page height, so the fold
@@ -174,8 +179,8 @@ input,textarea{font:inherit;color:var(--ink)}
 
 </div>
 
-<script src="config.js?v=202612282203"></script>
+<script src="config.js?v=202612282207"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.js"></script>
-<script src="gameplan.js?v=202612282203"></script>
+<script src="gameplan.js?v=202612282207"></script>
 </body>
 </html>
