@@ -26,7 +26,7 @@ begin
     'roster', coalesce((select jsonb_agg(jsonb_build_object(
         'id', p->>'id',
         'num', coalesce(nullif(t.data->'nums'->>(p->>'id'),''), p->>'num', ''),
-        'name', p->>'name', 'pos', coalesce(p->>'pos',''))
+        'name', p->>'name', 'pos', coalesce(p->>'pos','')))
       from jsonb_array_elements(coalesce(t.data->'roster','[]'::jsonb)) p), '[]'::jsonb),
     'plan', coalesce(t.data->'gameplan', '{}'::jsonb),
     'playmakers', coalesce(t.data->'playmakers', '{}'::jsonb));
