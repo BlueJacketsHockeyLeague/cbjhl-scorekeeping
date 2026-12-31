@@ -318,7 +318,7 @@ function standings(div) {
     ids.forEach(id => { h2h[id] = 0; });
     played.forEach(({ h, a, s }) => { if (!set.has(h) || !set.has(a)) return; if (s.home > s.away) h2h[h] += 2; else if (s.home < s.away) h2h[a] += 2; else { h2h[h]++; h2h[a]++; } });
   });
-  return list.sort((a, b) => b.pts - a.pts || (h2h[b.id] || 0) - (h2h[a.id] || 0) || b.pct - a.pct || a.ga - b.ga || b.w - a.w || a.name.localeCompare(b.name));
+  return list.sort((a, b) => b.pts - a.pts || (h2h[b.id] || 0) - (h2h[a.id] || 0) || b.pct - a.pct || a.ga - b.ga || b.w - a.w || (b.gf - b.ga) - (a.gf - a.ga) || String(a.name).slice(-1).localeCompare(String(b.name).slice(-1)) || a.name.localeCompare(b.name));
 }
 const pctTxt = r => r.gp ? r.pct.toFixed(3).replace(/^0/, '') : '–';
 function renderStandings() {

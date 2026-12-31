@@ -213,7 +213,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <section id="v-standings" class="hide">
   <div class="vhead"><h2 style="margin:0">Standings</h2>
     <div class="row"><div style="width:min(100%,260px)"><label for="sDiv">Division</label><select id="sDiv"></select></div><button class="btn hide" id="sCsv" style="align-self:end">Export CSV</button></div></div>
-  <p class="muted small" style="margin-top:0">Finalized games only. 2 points for a win, 1 for a tie, 0 for a loss. Teams level on points are separated by head-to-head results, then point percentage (PCT: points earned ÷ points available), then fewest goals against, then most wins.</p>
+  <p class="muted small" style="margin-top:0">Finalized games only. 2 points for a win, 1 for a tie, 0 for a loss. Teams level on points are separated by head-to-head results, then point percentage (PCT: points earned ÷ points available), then fewest goals against, then most wins, then goal differential (DIFF), then the last letter of the team name (A before B).</p>
   <div id="sOut"></div>
 </section>
 
@@ -432,8 +432,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=20261231105510"></script>
+<script src="config.js?v=20261231110014"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=20261231105510"></script>
+<script src="app.js?v=20261231110014"></script>
 </body>
 </html>
