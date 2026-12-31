@@ -29,17 +29,9 @@ const ROLES = [['away', 'Visiting coach'], ['home', 'Home coach'], ['ref', 'Refe
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const fmtCode = c => !c ? '' : c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c.length > 8 ? c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8) : c;
-// League format: home first+last letter, away first+last letter, MMDD, age group; a letter is added if that code is taken.
-function readableCode(home, away, date, taken) {
-  const L = s => { const t = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return (t[0] || 'X') + (t[t.length - 1] || 'X'); };
-  const md = String(date || '').slice(5, 7) + String(date || '').slice(8, 10);
-  const age = ((String(home.division || '').match(/^(\d+)U/i) || String(away.division || '').match(/^(\d+)U/i) || [])[1]) || '';
-  const base = L(home.name) + L(away.name) + md + age;
-  if (!taken(base)) return base;
-  for (const ch of 'BCDEFGHJKMNPQRSTUVWXYZ') if (!taken(base + ch)) return base + ch;
-  return base + genCode().slice(0, 3);
-}
 const genCode = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map(x => CODE_ABC[x % CODE_ABC.length]).join(''); };
+// Game codes are random because a code opens both rosters; it must not be guessable from the public schedule.
+const freshCode = taken => { let c; do c = genCode(); while (taken(c)); return c; };
 const gameLink = code => location.origin + location.pathname + '#code-' + code;
 
 /* ---------- state ---------- */
@@ -814,10 +806,10 @@ function newGameData(h, a, f) { return { division: h.division, homeId: h.id, awa
 async function insertGames(list) {
   for (let i = 0; i < list.length; i += 200) {
     const batch = new Set(); const taken = c => batch.has(c) || Object.values(games).some(g => g.code === c);
-    const chunk = list.slice(i, i + 200).map(x => { const { _status, _code, ...data } = x; const code = _code || readableCode({ name: data.homeName, division: data.homeDiv }, { name: data.awayName, division: data.awayDiv }, data.date, taken); batch.add(code); return { id: 'g' + uid() + i, code, fixed: !!_code, status: _status || 'scheduled', data }; });
+    const chunk = list.slice(i, i + 200).map(x => { const { _status, _code, ...data } = x; const code = _code || freshCode(taken); batch.add(code); return { id: 'g' + uid() + i, code, fixed: !!_code, status: _status || 'scheduled', data }; });
     const strip = r => ({ id: r.id, code: r.code, status: r.status, data: r.data });
     try { chk(await sb.from('games').insert(chunk.map(strip))); chunk.forEach(r => { games[r.id] = rowGame(r); }); }
-    catch (e) { if (e?.code !== '23505') throw e; for (const r of chunk) { for (let k = 0; k < 4; k++) { try { chk(await sb.from('games').insert(strip(r))); games[r.id] = rowGame(r); break; } catch (e2) { if (e2?.code !== '23505' || k === 3) throw e2; if (r.fixed) throw new Error(`Game code ${fmtCode(r.code)} (${r.data.awayName} at ${r.data.homeName}, ${r.data.date}) is already used by another game. Games before it were imported; change that code and import the rest.`); const base = r.code.replace(/[B-Z]$/, ''); r.code = readableCode({ name: r.data.homeName, division: r.data.homeDiv }, { name: r.data.awayName, division: r.data.awayDiv }, r.data.date, c => c === r.code || c === base || Object.values(games).some(g => g.code === c)); } } } }
+    catch (e) { if (e?.code !== '23505') throw e; for (const r of chunk) { for (let k = 0; k < 4; k++) { try { chk(await sb.from('games').insert(strip(r))); games[r.id] = rowGame(r); break; } catch (e2) { if (e2?.code !== '23505' || k === 3) throw e2; if (r.fixed) throw new Error(`Game code ${fmtCode(r.code)} (${r.data.awayName} at ${r.data.homeName}, ${r.data.date}) is already used by another game. Games before it were imported; change that code and import the rest.`); r.code = freshCode(c => c === r.code || Object.values(games).some(g => g.code === c)); } } } }
   }
 }
 // Flip everything that is recorded by side (home/away), so goals, penalties, lineups and a forfeit follow the teams.
@@ -855,7 +847,7 @@ function gameModal(g) {
     <div class="row" style="gap:18px"><label class="row" style="font-weight:500"><input type="checkbox" id="mCntH" class="chk" ${g && !countsFor(g, 'home') ? '' : 'checked'}> <span id="mCntHL">Home team</span></label>
     <label class="row" style="font-weight:500"><input type="checkbox" id="mCntA" class="chk" ${g && !countsFor(g, 'away') ? '' : 'checked'}> <span id="mCntAL">Visiting team</span></label></div>
     <p class="small muted" style="margin:4px 0 0">Untick a team if this game shouldn't count in its standings. Untick both for an exhibition.</p></div>
-  ${g ? `<p class="small muted" style="margin:0">Game code: <b class="gcode">${esc(fmtCode(g.code))}</b></p>` : ''}
+  ${g ? `<p class="small muted" style="margin:0">Game code: <b class="gcode" id="mCode">${esc(fmtCode(g.code))}</b>${g.status === 'live' ? '' : ' <button type="button" class="btn sm" id="mNewCode">New code</button>'}</p>` : ''}
   ${g && sched ? '<button type="button" class="btn sm" id="mDel" style="color:var(--redink);justify-self:start">Delete this game</button>' : ''}
   <p id="fErr" class="small" style="color:var(--redink);margin:0"></p>`,
     async () => {
@@ -904,6 +896,18 @@ function gameModal(g) {
   };
   if (fin) { ['#mHome', '#mAway'].forEach(s => $(s).addEventListener('change', showPrev)); if (imp) ['#mHS', '#mAS'].forEach(s => $(s).addEventListener('input', showPrev)); document.querySelectorAll('input[name="mKeep"]').forEach(r => r.onchange = showPrev);
     if (!teams[g.homeId] || !teams[g.awayId]) { $('#mAll').checked = true; fillTeams(); } showPrev(); }
+  const nc = $('#mNewCode'); if (nc) nc.onclick = async () => {
+    closeModal(false);
+    if (!await confirmBox(`Make a new code for ${g.awayName} at ${g.homeName}, ${fmtDate(g.date)}? The old code and scoresheet link stop working right away, so update the calendar event.`, 'Make new code')) return;
+    const c = freshCode(x => Object.values(games).some(y => y.code === x));
+    const ok = await enqueue('g' + g.id, async () => {
+      chk(await sb.from('games').update({ code: c, updated_at: new Date().toISOString() }).eq('id', g.id).eq('status', g.status));
+      const now = chk(await sb.from('games').select('code').eq('id', g.id).maybeSingle());
+      if (now?.code !== c) throw new Error('This game has just started, so its code was not changed.');
+      games[g.id] = { ...games[g.id], code: c };
+    });
+    if (ok) { renderSchedule(); toast(`New code: ${fmtCode(c)}`); }
+  };
   const sw = $('#mSwap'); if (sw && fin) sw.onclick = () => { const hv = $('#mHome').value; if ([...$('#mHome').options].every(o => o.value !== $('#mAway').value) || [...$('#mAway').options].every(o => o.value !== hv)) { $('#mAll').checked = true; fillTeams(); } $('#mHome').value = $('#mAway').value; $('#mAway').value = hv; { const c = $('#mCntH').checked; $('#mCntH').checked = $('#mCntA').checked; $('#mCntA').checked = c; } cntLbl(); if (imp) { const t = $('#mHS').value; $('#mHS').value = $('#mAS').value; $('#mAS').value = t; } showPrev(); };
   const del = $('#mDel'); if (del) del.onclick = async () => { closeModal(false); if (!await confirmBox(`Delete the ${g.awayName} at ${g.homeName} game on ${fmtDate(g.date)}?`, 'Delete game')) return; if (await enqueue('g' + g.id, async () => chk(await sb.from('games').delete().eq('id', g.id)))) { delete games[g.id]; loadBoard(); renderSchedule(); } };
 }
