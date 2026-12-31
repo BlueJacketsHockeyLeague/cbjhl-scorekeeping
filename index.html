@@ -419,6 +419,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
   </div>
   <div class="vhead sec"><h2 style="margin:0">Teams</h2><button class="btn" id="tNew">Add a team</button></div>
   <div id="tOut"></div>
+  <div class="vhead sec"><h2 style="margin:0">Game Day codes</h2><button class="btn navy" type="button" id="gcCsv">Download list</button></div>
+  <p class="small muted" style="margin-top:0">Each team's private code for the Game Day page. Anyone with a code can see that team's roster, so send it only to that team's staff.</p>
+  <div style="max-width:320px;margin-bottom:10px"><label for="gcFind">Find a team</label><input id="gcFind" placeholder="Team, e.g. E10A" autocomplete="off"></div>
+  <div id="gcOut"></div>
 </section>
 
 </main>
@@ -428,8 +432,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--ice)}
 <div id="printSheet" aria-hidden="true"></div>
 <div id="toast" class="hide"></div>
 
-<script src="config.js?v=202612291104"></script>
+<script src="config.js?v=202612311035"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
-<script src="app.js?v=202612291104"></script>
+<script src="app.js?v=202612311035"></script>
 </body>
 </html>

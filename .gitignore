@@ -7,3 +7,4 @@ gameday-rosters.sql
 roster-refresh.sql
 private/
 *.csv
+game-day-private-codes.sql

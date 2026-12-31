@@ -122,6 +122,30 @@ const subList = (g, t) => (g.lineups?.[t] || []).filter(p => p.sub);
 const subLabel = p => plabel(p) + (p.from ? ' (' + p.from + ')' : '');
 const subCount = g => subList(g, 'home').length + subList(g, 'away').length;
 
+/* ---------- private Game Day codes (admins only) ---------- */
+let gcRows = [];
+async function loadCodes() {
+  if (!isAdmin) return;
+  try {
+    const [ts, cs] = await Promise.all([fetchAll('teams', 'id,data'), fetchAll('team_codes', 'team_id,code')]);
+    const by = Object.fromEntries(cs.map(c => [c.team_id, c.code]));
+    gcRows = ts.map(t => ({ id: t.id, name: t.data?.name || '', division: t.data?.division || '', code: by[t.id] || '' }))
+      .sort((x, y) => (+ageOf(x.division) - +ageOf(y.division)) || x.name.localeCompare(y.name));
+    renderCodes();
+  } catch (e) { gcRows = []; $('#gcOut').innerHTML = `<div class="empty">Could not load the codes. ${esc(errText(e))}</div>`; }
+}
+function renderCodes() {
+  const f = $('#gcFind').value.trim().toLowerCase(), list = gcRows.filter(r => !f || r.name.toLowerCase().includes(f));
+  $('#gcOut').innerHTML = !list.length ? '<div class="empty">No teams match.</div>' : `<div class="card scroll" style="max-height:480px;overflow:auto"><table><thead><tr><th>Team</th><th>Division</th><th>Code</th><th></th></tr></thead><tbody>${list.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.division)}</td><td><code>${esc(r.code || '–')}</code></td><td style="text-align:right"><button class="btn sm" type="button" data-newcode="${esc(r.id)}">New code</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+$('#gcFind').addEventListener('input', renderCodes);
+$('#gcOut').addEventListener('click', async e => {
+  const b = e.target.closest('[data-newcode]'); if (!b) return; const r = gcRows.find(x => x.id === b.dataset.newcode); if (!r) return;
+  if (!await confirmBox(`Make a new code for ${r.name}? The old code stops working right away, so you'll need to send the new one to the team's staff.`, 'Make new code')) return;
+  try { r.code = chk(await sb.rpc('admin_new_team_code', { p_team: r.id })); renderCodes(); toast(`New code for ${r.name}: ${r.code}`); } catch (err) { toast('Could not make a new code. ' + errText(err)); }
+});
+$('#gcCsv').onclick = () => { if (!gcRows.length) { toast('No codes to download yet.'); return; } download('Game Day codes - PRIVATE.csv', toCsv([['Team', 'Division', 'Code'], ...gcRows.map(r => [r.name, r.division, r.code])])); };
+
 /* ---------- loading ---------- */
 async function loadBoard() {
   if (!sb) return;
@@ -215,7 +239,7 @@ function render() {
   if (sec === 'schedule') renderSchedule();
   if (sec === 'penalties') renderPen();
   if (sec === 'reports') renderReports();
-  if (sec === 'setup') { if (enter) fillCfgForm(true); renderTeams(); }
+  if (sec === 'setup') { if (enter) { fillCfgForm(true); loadCodes(); } renderTeams(); }
   if (enter) window.scrollTo(0, 0);
 }
 function fillDivSelect(sel, allLabel) { const v = sel.value; sel.innerHTML = (allLabel ? opt('', allLabel) : '') + allDivs().map(d => opt(d, d)).join(''); if ([...sel.options].some(o => o.value === v)) sel.value = v; }

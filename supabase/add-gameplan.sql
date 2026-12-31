@@ -1,3 +1,4 @@
+-- Needs add-team-codes.sql as well: the Game Day page opens with a private code per team.
 -- Blue Jackets Hockey League — Game Day Tri-Fold (team game-plan page).
 -- Team-code access (the team's code like E10A, same as its name). No login.
 -- Stores a saved line-up per team and a running playmaker-sticker count per player,
@@ -8,9 +9,8 @@ create or replace function public._team_by_code(p_code text) returns public.team
 language plpgsql stable security definer set search_path = public as $$
 declare t public.teams;
 begin
-  select * into t from public.teams
-    where upper(regexp_replace(coalesce(data->>'name',''),'[^A-Za-z0-9]','','g'))
-        = upper(regexp_replace(coalesce(p_code,''),'[^A-Za-z0-9]','','g'));
+  select x.* into t from public.teams x join public.team_codes c on c.team_id = x.id
+    where c.code = upper(regexp_replace(coalesce(p_code,''),'[^A-Za-z0-9]','','g'));
   if not found then raise exception 'That team code was not found.' using errcode = 'P0002'; end if;
   return t;
 end $$;

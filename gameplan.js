@@ -287,7 +287,7 @@ async function savePlaymakers() {
   if (!pids.length) { $('#pmMsg').textContent = 'Pick at least one player.'; return; }
   try {
     $('#pmMsg').textContent = 'Saving\u2026';
-    const { data, error } = await sb.rpc('gp_playmaker_add', { p_code: team.name, p_entries: pids.map(p => ({ p, d: date })) });
+    const { data, error } = await sb.rpc('gp_playmaker_add', { p_code: code, p_entries: pids.map(p => ({ p, d: date })) });
     if (error) throw error;
     team.playmakers = Array.isArray(data) ? data : [];
     pmRows = ['']; renderPlaymaker();
@@ -296,7 +296,7 @@ async function savePlaymakers() {
 }
 async function removePlaymaker(id) {
   try {
-    const { data, error } = await sb.rpc('gp_playmaker_remove', { p_code: team.name, p_id: id });
+    const { data, error } = await sb.rpc('gp_playmaker_remove', { p_code: code, p_id: id });
     if (error) throw error;
     team.playmakers = Array.isArray(data) ? data : [];
     renderPlaymaker();
@@ -349,7 +349,7 @@ async function saveGoalies() {
   if (!pids.length) { $('#gkMsg').textContent = 'Pick at least one player.'; return; }
   try {
     $('#gkMsg').textContent = 'Saving\u2026';
-    const { data, error } = await sb.rpc('gp_goalie_add', { p_code: team.name, p_entries: pids.map(p => ({ p, d: date })) });
+    const { data, error } = await sb.rpc('gp_goalie_add', { p_code: code, p_entries: pids.map(p => ({ p, d: date })) });
     if (error) throw error;
     team.goalies = Array.isArray(data) ? data : [];
     gkRows = ['']; renderGoalies();
@@ -358,7 +358,7 @@ async function saveGoalies() {
 }
 async function removeGoalie(id) {
   try {
-    const { data, error } = await sb.rpc('gp_goalie_remove', { p_code: team.name, p_id: id });
+    const { data, error } = await sb.rpc('gp_goalie_remove', { p_code: code, p_id: id });
     if (error) throw error;
     team.goalies = Array.isArray(data) ? data : [];
     renderGoalies();
@@ -371,7 +371,7 @@ async function save() {
   if (!dirty) return;
   clearTimeout(saveTimer);
   try {
-    const { error } = await sb.rpc('gp_save', { p_code: team.name, p_plan: plan });
+    const { error } = await sb.rpc('gp_save', { p_code: code, p_plan: plan });
     if (error) throw error;
     dirty = false; $('#saveMsg').textContent = 'Saved';
   } catch (e) { $('#saveMsg').textContent = 'Save failed'; flash('Could not save: ' + (e.message || e), true); }
@@ -396,18 +396,19 @@ function render() {
   if (small) { $('#gkBox').style.display = ''; renderGoalies(); }
   else { $('#gkBox').style.display = 'none'; $('#gkBox').innerHTML = ''; }
 }
-async function openTeam(code) {
+let code = '';   // the private team code this page was opened with; every save uses it
+async function openTeam(entered) {
   $('#tcMsg').textContent = 'Loading\u2026';
   try {
-    const { data, error } = await sb.rpc('gp_team', { p_code: code });
+    const { data, error } = await sb.rpc('gp_team', { p_code: entered });
     if (error) throw error;
     const age = ageOf(data.division);
     if (!['6', '8', '10', '12', '14'].includes(age)) { $('#tcMsg').textContent = `${data.name} is ${data.division}, which doesn't have a game-day tri-fold.`; return; }
-    team = data; dirty = false;
-    try { localStorage.setItem('gp-team', team.name); } catch {}
+    team = data; code = entered; dirty = false;
+    try { localStorage.setItem('gp-code', entered); } catch {}
     render();
   } catch (e) {
-    $('#tcMsg').textContent = /not found/i.test(e.message || '') ? 'That team code was not found. Check the spelling (e.g. E10A).' : ('Could not load: ' + (e.message || e));
+    $('#tcMsg').textContent = /not found/i.test(e.message || '') ? "That code was not found. Use your team's private code from the league, not the team name." : ('Could not load: ' + (e.message || e));
   }
 }
 
@@ -445,9 +446,9 @@ $('#gkBox').addEventListener('click', e => {
 });
 $('#btnSave').addEventListener('click', save);
 $('#btnPrint').addEventListener('click', async () => { await save(); setTimeout(() => window.print(), 150); });
-$('#btnSwitch').addEventListener('click', async () => { await save(); team = null; try { localStorage.removeItem('gp-team'); } catch {} $('#app').style.display = 'none'; $('#enter').style.display = ''; $('#tc').value = ''; $('#tcMsg').textContent = ''; });
+$('#btnSwitch').addEventListener('click', async () => { await save(); team = null; code = ''; try { localStorage.removeItem('gp-code'); } catch {} $('#app').style.display = 'none'; $('#enter').style.display = ''; $('#tc').value = ''; $('#tcMsg').textContent = ''; });
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // remember last team
-try { const last = localStorage.getItem('gp-team'); if (last) { $('#tc').value = last; } } catch {}
+try { const last = localStorage.getItem('gp-code'); if (last) { $('#tc').value = last; } } catch {}
 })();
